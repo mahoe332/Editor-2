@@ -1419,15 +1419,14 @@ input[type=file]{padding:3px}
   function updateEditorMetadata(root) {
     const P = IKE.project;
     const editor = tableField(root, 'editor');
+    const universes = P.universes;
     const editorGrid = tableField(editor, 'grid');
     const first = universes[0];
     if (first) {
       luaSet(editorGrid, 'slotWidth', first.cellW);
       luaSet(editorGrid, 'slotHeight', first.cellH);
-      luaSet(editorGrid, 'slotSizeExplicit', true);
     }
     const grid = tableField(root, 'grid');
-    const universes = P.universes;
     const cols = Math.max(1, ...universes.map((u) => IKE.q.cols(u)));
     const rows = Math.max(1, ...universes.map((u) => u.rows.length));
     luaSet(grid, 'groupColumns', cols);
