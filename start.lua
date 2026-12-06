@@ -2,59 +2,6 @@ local start = {}
 
 -- Centralized character-select layout (viewport, slots, portraits and names).
 local selectLayout = require('external.script.select_layout')
-
--- Backwards-compatible API defaults.
--- The editor currently exports the layout data table, while some engine
--- builds expect a runtime module with these helper methods. Keep the
--- standard Ikemen selection screen operational when that runtime module
--- has not been installed yet.
-local function installSelectLayoutFallbacks(module)
-	if type(module) ~= 'table' then
-		module = {}
-	end
-	if type(module.loadCharacters) ~= 'function' then
-		module.loadCharacters = function() end
-	end
-	if type(module.apply) ~= 'function' then
-		module.apply = function() return nil end
-	end
-	if type(module.getPortraitPosition) ~= 'function' then
-		module.getPortraitPosition = function() return nil end
-	end
-	if type(module.applyPortraitTransform) ~= 'function' then
-		module.applyPortraitTransform = function() end
-	end
-	if type(module.getCellOffset) ~= 'function' then
-		module.getCellOffset = function() return {0, 0} end
-	end
-	if type(module.applyWindow) ~= 'function' then
-		module.applyWindow = function() end
-	end
-	if type(module.getState) ~= 'function' then
-		module.getState = function() return nil end
-	end
-	if type(module.updateScroll) ~= 'function' then
-		module.updateScroll = function() return false end
-	end
-	if type(module.drawPanel) ~= 'function' then
-		module.drawPanel = function() end
-	end
-	if type(module.drawGroupLabels) ~= 'function' then
-		module.drawGroupLabels = function() end
-	end
-	if type(module.getScrollRows) ~= 'function' then
-		module.getScrollRows = function() return 0 end
-	end
-	if type(module.setScrollRows) ~= 'function' then
-		module.setScrollRows = function(_, rows) return math.max(0, tonumber(rows) or 0) end
-	end
-	if type(module.ensureCursorVisible) ~= 'function' then
-		module.ensureCursorVisible = function() return false end
-	end
-	return module
-end
-
-selectLayout = installSelectLayoutFallbacks(selectLayout)
 selectLayout.loadCharacters()
 local selectLayoutState = selectLayout.apply(motif, type(main.t_selGrid) == 'table' and #main.t_selGrid or 0)
 
@@ -939,13 +886,13 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 		local v = t_portraits[idx]
 		local data, drawParams, skipOffset = getPortraitDrawData(v, side, idx, params, dataField)
 		if not v[skipField] and data ~= nil then
+			selectLayout.applyPortraitTransform(data, subname == 'face2' and 'playerFace' or 'characterImage')
 			local editorPosition = nil
 			if t == motif.select_info and side == 1 and idx == 1 then
-				local portraitLayer = subname == 'face2' and 'playerFace' or 'characterImage'
-				editorPosition = selectLayout.getPortraitPosition(portraitLayer, motif)
-				-- Apply size/shape transforms to the large selected-character image only.
-				-- Grid portraits and slot indicators are drawn elsewhere and remain untouched.
-				selectLayout.applyPortraitTransform(data, portraitLayer)
+				editorPosition = selectLayout.getPortraitPosition(
+					subname == 'face2' and 'playerFace' or 'characterImage',
+					motif
+				)
 			end
 			main.f_animPosDraw(
 				data,
@@ -976,13 +923,13 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 		local offsetKey = 'select_info.p' .. pn .. '.face.offset'
 		local data, drawParams, skipOffset = getPortraitDrawData(v, side, member, params, dataField)
 		if member <= paramsSide.num and not v[skipField] and data ~= nil then
+			selectLayout.applyPortraitTransform(data, subname == 'face2' and 'playerFace' or 'characterImage')
 			local editorPosition = nil
 			if t == motif.select_info and side == 1 and member == 1 then
-				local portraitLayer = subname == 'face2' and 'playerFace' or 'characterImage'
-				editorPosition = selectLayout.getPortraitPosition(portraitLayer, motif)
-				-- Apply size/shape transforms to the large selected-character image only.
-				-- Grid portraits and slot indicators are drawn elsewhere and remain untouched.
-				selectLayout.applyPortraitTransform(data, portraitLayer)
+				editorPosition = selectLayout.getPortraitPosition(
+					subname == 'face2' and 'playerFace' or 'characterImage',
+					motif
+				)
 			end
 			main.f_animPosDraw(
 				data,
