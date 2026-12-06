@@ -1447,8 +1447,8 @@ input[type=file]{padding:3px}
         const index = ri * uCols + ci;
         const entry = oldSlotItems[index] && isT(oldSlotItems[index].v) ? luaClone(oldSlotItems[index].v) : T([]);
         luaSet(entry, 'id', 'u' + ui + 's' + index);
-        luaSet(entry, 'x', s.cell.dx == null ? null : s.cell.dx);
-        luaSet(entry, 'y', s.cell.dy == null ? null : s.cell.dy);
+        luaSet(entry, 'x', s.cell.dx == null || s.cell.dx === 0 ? null : s.cell.dx);
+        luaSet(entry, 'y', s.cell.dy == null || s.cell.dy === 0 ? null : s.cell.dy);
         luaSet(entry, 'w', s.cell.w == null ? null : s.cell.w);
         luaSet(entry, 'h', s.cell.h == null ? null : s.cell.h);
         slots.push(entry);
@@ -1482,6 +1482,12 @@ input[type=file]{padding:3px}
   /* ---------- Lua -> modelo do editor ---------- */
   function ensureChar(ref) {
     let ch = IKE.q.charByRef(ref);
+    if (!ch) {
+      const wanted = IKE.normPath(ref).toLowerCase();
+      ch = IKE.project.library.find((entry) => {
+        try { return characterDefPath(entry).toLowerCase() === wanted; } catch (e) { return false; }
+      }) || null;
+    }
     if (!ch) {
       const base = IKE.stripExt(IKE.baseName(ref));
       ch = IKE.lib.upsert({ ref, name: base, displayName: base, folder: IKE.dirName(ref), defFile: IKE.baseName(ref), hasFiles: false, missing: true });
@@ -1816,7 +1822,7 @@ input[type=file]{padding:3px}
     if (!r) return null;
     const b = el('div', 'selbox t-' + ui.target + (ui.tool === 'edit' ? ' editing' : ''));
     place(b, r);
-    const tag = el('div', 'selbox-tag'); tag.textContent = { cell: 'Célula', image: 'Imagem', name: 'Nome', sprite: 'Sprite' }[ui.target] + ' · ' + Math.round(r.x) + ',' + Math.round(r.y) + ' · ' + Math.round(r.w) + '×' + Math.round(r.h);
+    const tag = el('div', 'selbox-tag'); tag.textContent = { cell: 'Célula', image: 'Ícone', portrait: 'Retrato', name: 'Nome', sprite: 'Sprite' }[ui.target] + ' · ' + Math.round(r.x) + ',' + Math.round(r.y) + ' · ' + Math.round(r.w) + '×' + Math.round(r.h);
     b.appendChild(tag);
     if (ui.tool === 'edit') {
       const hs = ui.target === 'name' && f.slot.name.where !== 'slot' ? [] : ui.target === 'name' ? ['nw', 'ne', 'se', 'sw'] : HANDLES;
@@ -2576,12 +2582,12 @@ input[type=file]{padding:3px}
     const cont = s.name.where === 'slot' ? cr : G.faceRect(u), nbx = G.nameBox(s, cont);
     nb.appendChild(field('Visível', chk(() => s.name.visible, (v) => { s.name.visible = v; }, live, 'Nome visível'), 'inline'));
     nb.appendChild(field('Texto', txt(() => s.name.text, (v) => { s.name.text = v === '' ? null : v; }, live, Q.displayName({ ...s, name: { ...s.name, text: null } }) || 'nome', 'Texto do nome')));
-    nb.appendChild(field('Mostrar em', sel([['face', 'Janela de apresentação'], ['slot', 'Dentro do slot']], s.name.where, (v) => { s.name.where = v; s.name.x = null; s.name.y = null; s.name.size = null; IKE.commit('Local do nome'); })));
+    nb.appendChild(field('Mostrar em', sel([['face', 'Apresentação global'], ['slot', 'Dentro do slot (pré-visualização)']], s.name.where, (v) => { s.name.where = v; s.name.x = null; s.name.y = null; s.name.size = null; IKE.commit('Local do nome'); })));
     nb.appendChild(row2(field('X', num(() => s.name.x, (v) => { s.name.x = v; }, { live, nullable: true, ph: nbx.ax, label: 'Nome X' })), field('Y', num(() => s.name.y, (v) => { s.name.y = v; }, { live, nullable: true, ph: nbx.ay, label: 'Nome Y' }))));
     nb.appendChild(row2(field('Tamanho (px)', num(() => s.name.size, (v) => { s.name.size = v; }, { live, nullable: true, min: 4, ph: nbx.size, label: 'Nome tamanho' })), field('Alinhar', sel([['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']], s.name.align, (v) => { s.name.align = v; live(); IKE.commitQuiet('Alinhamento do nome'); }))));
     const cl = h('input'); cl.type = 'color'; cl.value = s.name.color; cl.oninput = () => { s.name.color = cl.value; live(); }; cl.onchange = () => IKE.commitQuiet('Cor do nome');
     nb.appendChild(row2(field('Cor', cl), field('Negrito', chk(() => s.name.bold, (v) => { s.name.bold = v; }, live, 'Negrito'), 'inline')));
-    nb.appendChild(hint('Posição relativa ' + (s.name.where === 'slot' ? 'à célula.' : 'à janela de apresentação do universo.')));
+    nb.appendChild(hint(s.name.where === 'slot' ? 'O nome dentro da célula é apenas uma pré-visualização do editor.' : 'A posição efetiva do nome é global e é ajustada no separador Apresentação.'));
     body.appendChild(section('Nome', 'name', nb, () => { s.name = IKE.defaults.name(); IKE.commit('Repor nome'); }));
 
     /* --- sprite de apresentação --- */
@@ -2804,21 +2810,20 @@ input[type=file]{padding:3px}
 
   /* ---------- integração (honestidade sobre o que funciona onde) ---------- */
   const ROWS = [
-    ['Lista de personagens por slot / ordem', 'sim', 'select.def', 'O motor lê a ordem (grelha única).'],
-    ['Slots Random e vazios', 'sim', 'select.def', 'randomselect / empty — nativo.'],
-    ['Parâmetros por personagem (stage, order, music…)', 'sim', 'select.def', 'Preservados tal como estão (campo de texto).'],
-    ['Universos (nome, ordem, tamanho)', 'sim', 'parcial', 'select.def: só comentários ;@universe + células "empty" de preenchimento. O motor vê UMA grelha. Estrutura completa vai para o .lua.'],
-    ['Linhas com nº diferente de slots', 'sim', 'parcial', 'Preenchidas com "empty" até à largura máxima (ver ;@ike-grid).'],
-    ['Posição/tamanho individual de cada célula', 'sim', 'select_layout.lua', 'O motor só tem cell.size / cell.spacing globais no system.def. Requer implementação no motor.'],
-    ['Imagem do slot (origem, X/Y, L/A, ajuste)', 'sim', 'select_layout.lua', 'O motor usa portrait.spr (9000,0) com escala global. Requer implementação no motor.'],
-    ['Nome (posição, tamanho, cor)', 'sim', 'select_layout.lua', 'O motor usa p1.name.* globais. Requer implementação no motor.'],
-    ['Sprite de apresentação (posição, tamanho)', 'sim', 'select_layout.lua', 'O motor usa p1.face.* globais. Requer implementação no motor.'],
-    ['Imagens personalizadas (PNG/JPG/WebP)', 'sim', 'ZIP / .lua', 'Exportadas em select_assets/ no pacote ZIP; o motor não as carrega ainda.'],
-    ['Leitura de .sff v1 (retratos)', 'sim', '—', 'Só no editor (pré-visualização). v2: RLE5/LZ5/PNG8 não suportados.'],
+    ['Personagens por universo e posição do slot', 'sim', 'select_layout.lua', 'layout.characters é carregado por layout.loadCharacters(); os caminhos .def são relativos a chars/.'],
+    ['Scroll vertical entre universos/grupos', 'sim', 'select_layout.lua', 'As funções originais de scroll são mantidas quando a tabela é exportada.'],
+    ['Universos, colunas, linhas e espaçamento entre grupos', 'sim', 'select_layout.lua', 'Configurados por grid.groupColumns, groupRows, groupCount e groupGapY. O motor usa uma grelha uniforme.'],
+    ['Posição/tamanho individual de cada célula', 'pré-visualização', 'JSON do projeto', 'O motor aplica tamanho e espaçamento globais; os ajustes individuais do editor não são consumidos pelo Lua atual.'],
+    ['Miniatura de cada slot', 'pré-visualização', 'SFF do personagem', 'No jogo a célula usa o retrato pequeno do personagem (normalmente 9000,0); a miniatura personalizada do editor não é exportada.'],
+    ['Retrato grande global', 'sim', 'select_layout.lua', 'characterImage.position e characterImage.scale controlam uma única imagem do personagem selecionado.'],
+    ['Sprite global de pé', 'sim', 'select_layout.lua', 'elements.playerFace.position e scale controlam um único sprite do personagem selecionado.'],
+    ['Nome global do personagem', 'sim', 'select_layout.lua', 'characterName.position e offset controlam a posição global do nome.'],
+    ['Imagens externas PNG/JPG/WebP', 'pré-visualização', 'JSON do projeto', 'São guardadas no projeto do editor; o motor atual continua a carregar os sprites dos ficheiros SFF dos personagens.'],
+    ['Leitura de .sff v1/v2', 'sim', 'Editor', 'Usada para pré-visualizar retratos e sprites; RLE5/LZ5/PNG8 ainda não são suportados pelo leitor.'],
   ];
   function showIntegration() {
     const body = h('div');
-    body.appendChild(h('p', 'hint', 'O Ikemen GO ainda NÃO lê o select_layout.lua. Hoje o que o motor aproveita é o select.def (ordem dos personagens). O resto é pré-visualizado e exportado, mas depende de implementação futura no motor.'));
+    body.appendChild(h('p', 'hint', 'Esta versão do motor já integra external/script/select_layout.lua: carrega layout.characters, aplica as configurações globais do retrato/nome/sprite e mantém as funções de grelha e scroll. Algumas opções detalhadas do editor continuam a ser apenas pré-visualização e estão identificadas na tabela.'));
     const t = h('table', 'itable');
     t.innerHTML = '<thead><tr><th>Funcionalidade</th><th>No editor</th><th>Exportado em</th><th>No motor / notas</th></tr></thead>';
     const tb = h('tbody');
