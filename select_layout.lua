@@ -45,13 +45,13 @@ local layout = {
   },
     -- scale = escala dos elementos internos dos slots.
   slots = {
- slots = {
     -- 3. SLOTS: posição inicial, tamanho e escala das células da grelha.
     position = { 20, 50 },
+    rightPadding = 80,
     size = nil,
-    -- position = margem interna {X,Y}; size = {largura,altura} ou nil automático.
+    -- position = margem esquerda e superior {X,Y}; rightPadding = margem direita.
     scale = { 1, 1 },
-},
+  },
     -- Imagem pequena desenhada dentro de cada slot (independente da grelha).
   -- positionOffset é uma percentagem do tamanho do slot; scale é um multiplicador. (NAO MEXER MAIS NESSA MERDA)
   slotPortrait = {
@@ -633,7 +633,8 @@ function layout.apply(motif, totalCells)
     si.columns = cols
     si.rows = rows
     local padX, padY = layout.slots.position[1], layout.slots.position[2]
-    local padRightX = layout.slots.rightPadding or padX    local gapX, gapY = layout.grid.gap[1], layout.grid.gap[2]
+    local padRightX = layout.slots.rightPadding or padX
+    local gapX, gapY = layout.grid.gap[1], layout.grid.gap[2]
     local groupGapY = layout.grid.groupGapY
 
     local slotW, slotH
