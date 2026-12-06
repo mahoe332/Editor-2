@@ -75,8 +75,8 @@ footer{padding:0 14px 18px;max-width:1800px;margin:auto;color:var(--muted);font-
   <div class="row"><h2 style="margin:0">Pré-visualização</h2><label style="max-width:170px">Ecrã<select id="previewRatio"><option value="16/9">16:9</option><option value="4/3">4:3</option></select></label></div>
   <div id="preview" class="preview">
     <div class="preview-panel"><div id="previewTitle" class="preview-title">Universo 1</div><div id="previewGrid" class="preview-grid"></div></div>
-    <div id="previewSprite" class="preview-sprite" data-drag="elements.characterSprite">Sprite</div>
-    <div id="previewArt" class="preview-art" data-drag="characterImage">Imagem grande</div>
+    <div id="previewSprite" class="preview-sprite" data-drag="characterImage">Sprite</div>
+    <div id="previewArt" class="preview-art" data-drag="elements.characterSprite">Rosto grande</div>
     <div id="previewName" class="preview-name" data-drag="characterName">Nome do personagem</div>
   </div>
   <div class="drag-hint">Podes arrastar os três elementos de demonstração no ecrã. As coordenadas são atualizadas nos parâmetros correspondentes.</div>
@@ -105,25 +105,21 @@ footer{padding:0 14px 18px;max-width:1800px;margin:auto;color:var(--muted);font-
       <label>Linhas visíveis<input data-path="grid.visibleRows" type="number" min="1"></label>
     </div>
     <h3>Imagem pequena dentro dos slots</h3><div class="fieldgrid">
-      <label>Escala X<input data-path="slotPortrait.scale.1" type="number" step=".01"></label>
-      <label>Escala Y<input data-path="slotPortrait.scale.2" type="number" step=".01"></label>
       <label>Deslocamento X (%)<input data-path="slotPortrait.positionOffset.1" type="number" step=".1"></label>
       <label>Deslocamento Y (%)<input data-path="slotPortrait.positionOffset.2" type="number" step=".1"></label>
-    </div>
+    </div><div class="small">Escala fixa preservada: não é alterada pelo editor.</div>
   </div>
   <div id="portrait" class="param-section">
-    <h3>Imagem grande do personagem (face)</h3><div class="fieldgrid">
+    <h3>Sprite do personagem (face)</h3><div class="fieldgrid">
       <label>Posição X (%)<input data-path="characterImage.position.1" type="number" step=".1"></label>
       <label>Posição Y (%)<input data-path="characterImage.position.2" type="number" step=".1"></label>
       <label>Escala X<input data-path="characterImage.scale.1" type="number" step=".01"></label>
       <label>Escala Y<input data-path="characterImage.scale.2" type="number" step=".01"></label>
     </div>
-    <h3>Sprite secundário (face2)</h3><div class="fieldgrid">
+    <h3>Imagem grande do rosto (face2)</h3><div class="fieldgrid">
       <label>Posição X (%)<input data-path="elements.characterSprite.position.1" type="number" step=".1"></label>
       <label>Posição Y (%)<input data-path="elements.characterSprite.position.2" type="number" step=".1"></label>
-      <label>Escala X<input data-path="elements.characterSprite.scale.1" type="number" step=".01"></label>
-      <label>Escala Y<input data-path="elements.characterSprite.scale.2" type="number" step=".01"></label>
-    </div>
+    </div><div class="small">A escala de characterSprite fica preservada exatamente como está no ficheiro importado.</div>
     <h3>Nome do personagem</h3><div class="fieldgrid">
       <label>Posição X (%)<input data-path="characterName.position.1" type="number" step=".1"></label>
       <label>Posição Y (%)<input data-path="characterName.position.2" type="number" step=".1"></label>
@@ -142,7 +138,23 @@ footer{padding:0 14px 18px;max-width:1800px;margin:auto;color:var(--muted);font-
       <label>Escala X<input data-path="elements.playerFace.scale.1" type="number" step=".01"></label>
       <label>Escala Y<input data-path="elements.playerFace.scale.2" type="number" step=".01"></label>
     </div>
-    <div class="small">Os restantes elementos do screenpack são preservados na exportação, mesmo quando não têm controlos dedicados nesta versão.</div>
+    <h3>Elementos adicionais do screenpack</h3><div class="fieldgrid">
+      <label>Random — posição X<input data-path="elements.randomSlot.position.1" type="number" step=".1"></label>
+      <label>Random — posição Y<input data-path="elements.randomSlot.position.2" type="number" step=".1"></label>
+      <label>Random — escala X<input data-path="elements.randomSlot.scale.1" type="number" step=".01"></label>
+      <label>Random — escala Y<input data-path="elements.randomSlot.scale.2" type="number" step=".01"></label>
+      <label>Indicador — posição X<input data-path="elements.slotIndicator.position.1" type="number" step=".1"></label>
+      <label>Indicador — posição Y<input data-path="elements.slotIndicator.position.2" type="number" step=".1"></label>
+      <label>Título — posição X<input data-path="elements.title.position.1" type="number" step=".1"></label>
+      <label>Título — posição Y<input data-path="elements.title.position.2" type="number" step=".1"></label>
+      <label>Fase — posição X<input data-path="elements.stagePortrait.position.1" type="number" step=".1"></label>
+      <label>Fase — posição Y<input data-path="elements.stagePortrait.position.2" type="number" step=".1"></label>
+      <label>Temporizador — posição X<input data-path="elements.timer.position.1" type="number" step=".1"></label>
+      <label>Temporizador — posição Y<input data-path="elements.timer.position.2" type="number" step=".1"></label>
+      <label>Menu de equipa — posição X<input data-path="elements.teamMenu.position.1" type="number" step=".1"></label>
+      <label>Menu de equipa — posição Y<input data-path="elements.teamMenu.position.2" type="number" step=".1"></label>
+    </div>
+
   </div>
 </section>
 </main>
@@ -279,7 +291,7 @@ function renderPreview(){
  const cols=Math.max(1,Math.min(16,Number(getField(u,'cols')||1))),slots=currentSlots(),host=$('previewGrid');host.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';host.innerHTML='';
  const count=Math.min(slots.length,160);for(let i=0;i<count;i++){const cell=document.createElement('div');cell.className='preview-cell'+(getSlotPath(slots[i])?' filled':'')+(i===slotIndex?' selected':'');host.appendChild(cell);}
  const panel=$('previewPanel');const pW=Number(getPath(layout,'panel.widthRatio')||.3333)*100;document.querySelector('.preview-panel').style.width=Math.max(10,Math.min(90,pW))+'%';
- positionPreview('previewArt','characterImage');positionPreview('previewSprite','elements.characterSprite');positionPreview('previewName','characterName');
+ positionPreview('previewArt','elements.characterSprite');positionPreview('previewSprite','characterImage');positionPreview('previewName','characterName');
 }
 function positionPreview(id,path){const el=$(id),pos=getPath(layout,path+'.position');if(pos instanceof LuaTable){el.style.left=Number(pos.array[0]||50)+'%';el.style.top=Number(pos.array[1]||50)+'%';}}
 function enableDragging(){
