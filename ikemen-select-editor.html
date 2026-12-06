@@ -1482,12 +1482,9 @@ input[type=file]{padding:3px}
       throw new Error('Importa primeiro o select_layout.lua completo do motor. Assim o editor preserva as funções de scroll, grelha e desenho, alterando apenas a tabela de configuração.');
     }
     const tableText = L().serializeTable(buildEngineLayoutTable());
-    // Reinsert the original explanatory comments at the start of the table.
-    // This keeps documentation through import -> edit -> export and JSON save/load.
-    const comments = typeof raw.tableComments === 'string' && raw.tableComments.trim()
-      ? '\n' + raw.tableComments + '\n'
-      : '';
-    const documentedTable = tableText.replace(/^\{/, '{' + comments);
+    // Restore comments at their original configuration fields, rather than
+    // collecting every comment at the beginning of the table.
+    const documentedTable = restoreLuaCommentAnchors(tableText, raw.tableCommentAnchors);
     const text = raw.source.slice(0, raw.tableStart) + documentedTable + raw.source.slice(raw.tableEnd);
     return { text, assetNames: {} };
   }
@@ -1526,6 +1523,101 @@ input[type=file]{padding:3px}
     const no = isT(name) ? luaPairValues(luaGet(name, 'offset'), 0, 0) : [0, 0];
     P.presentation.characterName = { x: np[0], y: np[1], offsetX: no[0], offsetY: no[1] };
   }
+  // Scan Lua source without mistaking comment markers inside quoted or long strings.
+  // Each line comment is associated with the next identifier-style table field.
+  function captureLuaCommentAnchors(source, start, end) {
+    const comments = [];
+    let quote = '', longClose = null;
+    for (let i = start; i < end; i++) {
+      const c = source[i], n = source[i + 1];
+      if (longClose) {
+        if (source.slice(i, i + longClose.length) === longClose) {
+          i += longClose.length - 1;
+          longClose = null;
+        }
+        continue;
+      }
+      if (quote) {
+        if (c === '\\') { i++; continue; }
+        if (c === quote) quote = '';
+        continue;
+      }
+      if (c === '"' || c === "'") { quote = c; continue; }
+      if (c === '[') {
+        let j = i + 1;
+        while (source[j] === '=') j++;
+        if (source[j] === '[') {
+          const eq = source.slice(i + 1, j);
+          longClose = ']' + eq + ']';
+          i = j;
+          continue;
+        }
+      }
+      if (c !== '-' || n !== '-') continue;
+      let commentEnd = source.indexOf('\n', i + 2);
+      if (commentEnd < 0 || commentEnd > end) commentEnd = end;
+      let commentText = source.slice(i, commentEnd).replace(/\r$/, '');
+      // Lua long comments: --[=[ ... ]=]. Keep the full block as one comment.
+      let j = i + 2;
+      if (source[j] === '[') {
+        j++;
+        while (source[j] === '=') j++;
+        if (source[j] === '[') {
+          const eq = source.slice(i + 3, j);
+          const close = ']' + eq + ']';
+          const closeAt = source.indexOf(close, j + 1);
+          if (closeAt >= 0 && closeAt < end) {
+            commentEnd = closeAt + close.length;
+            commentText = source.slice(i, commentEnd);
+          }
+        }
+      }
+      const after = source.slice(commentEnd, end);
+      const next = /([A-Za-z_][A-Za-z0-9_]*)[ \t]*=/.exec(after);
+      if (next) {
+        const key = next[1];
+        const before = source.slice(start, i);
+        const keyPattern = new RegExp('(?:^|[^A-Za-z0-9_])' + key + '[ \t]*=', 'g');
+        const occurrence = (before.match(keyPattern) || []).length;
+        comments.push({ text: commentText, key, occurrence });
+      } else {
+        comments.push({ text: commentText, key: null, occurrence: 0 });
+      }
+      i = commentEnd - 1;
+    }
+    return comments;
+  }
+
+  function restoreLuaCommentAnchors(tableText, anchors) {
+    if (!Array.isArray(anchors) || !anchors.length) return tableText;
+    let output = tableText;
+    const insertions = new Map();
+    anchors.forEach((item) => {
+      if (!item || typeof item.text !== 'string' || !item.text.trim()) return;
+      if (!item.key) {
+        insertions.set('__END_OF_LAYOUT_TABLE__', (insertions.get('__END_OF_LAYOUT_TABLE__') || []).concat(item.text));
+        return;
+      }
+      const key = String(item.key);
+      const occurrence = Math.max(0, Number(item.occurrence) || 0);
+      const pattern = new RegExp('^[ \t]*' + key + '[ \t]*=', 'gm');
+      let match, index = 0, target = -1;
+      while ((match = pattern.exec(output))) {
+        if (index++ === occurrence) { target = match.index; break; }
+      }
+      const bucket = target >= 0 ? String(target) : '__END_OF_LAYOUT_TABLE__';
+      insertions.set(bucket, (insertions.get(bucket) || []).concat(item.text));
+    });
+    const positions = Array.from(insertions.entries())
+      .filter(([key]) => key !== '__END_OF_LAYOUT_TABLE__')
+      .map(([key, lines]) => ({ index: Number(key), text: lines.join('\n') + '\n' }))
+      .sort((a, b) => b.index - a.index);
+    positions.forEach((item) => { output = output.slice(0, item.index) + item.text + output.slice(item.index); });
+    const tail = insertions.get('__END_OF_LAYOUT_TABLE__');
+    if (tail && tail.length) output = output.replace(/\n?\}$/, '\n' + tail.join('\n') + '\n}');
+    return output;
+  }
+
   function importEngineLayout(root, source, tableStart, tableEnd, header) {
     const P = IKE.project;
     const grid = luaGet(root, 'grid');
@@ -1591,13 +1683,11 @@ input[type=file]{padding:3px}
     importPresentation(root, P);
     const known = ['enabled','panel','grid','slots','characterImage','characterName','cursor','elements','characters','editor'];
     const extra = root.items.filter((it) => !known.includes(it.k));
-    // Keep documentation comments from inside the config table. The Lua AST parser
-    // intentionally ignores comments, so retain them separately in the project state.
-    const tableComments = source.slice(tableStart, tableEnd)
-      .split(/\r?\n/)
-      .filter((line) => /^[ \t]*--/.test(line))
-      .join('\n');
-    P.raw.layoutLua = { source, tableStart, tableEnd, header, tree: luaClone(root), extra, tableComments };
+    // Lua comments are not represented in the AST. Capture them lexically and
+    // anchor each comment to the next Lua field, including its occurrence number.
+    // This lets export put documentation back beside the same setting after edits.
+    const tableCommentAnchors = captureLuaCommentAnchors(source, tableStart, tableEnd);
+    P.raw.layoutLua = { source, tableStart, tableEnd, header, tree: luaClone(root), extra, tableCommentAnchors };
     return { universes: units.length, slots: units.reduce((n, u) => n + u.rows.reduce((m, r) => m + r.slots.length, 0), 0), characters, extras: extra.length };
   }
   function importLayoutLua(source) {
