@@ -2108,7 +2108,19 @@ input[type=file]{padding:3px}
       const hdr = e.target.closest('.u-head');
       if (hdr) { selectUniverse(hdr.dataset.uid); return; }
         const globalItem = e.target.closest('.presentation-item');
-      if (globalItem && ui.sel) { ui.target = globalItem.dataset.target; refreshPresentation(); IKE.bus.emit('select'); return; }
+      if (globalItem && ui.sel) {
+        ui.target = globalItem.dataset.target;
+        if (ui.tool === 'edit') {
+          e.preventDefault();
+          refreshPresentation();
+          IKE.bus.emit('select');
+          startEditDrag(e, 'move');
+        } else {
+          refreshPresentation();
+          IKE.bus.emit('select');
+        }
+        return;
+      }
     });
     world.addEventListener('dblclick', (e) => {
       const hdr = e.target.closest('.u-head');
