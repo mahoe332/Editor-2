@@ -51,7 +51,13 @@ local layout = {
     -- position = margem interna {X,Y}; size = {largura,altura} ou nil automático.
     scale = { 1, 1 },
   },
-    -- flat = true remove inclinação/perspetiva no desenho do motor.
+    -- Imagem pequena desenhada dentro de cada slot (independente da grelha).
+  -- positionOffset é uma percentagem do tamanho do slot; scale é um multiplicador.
+  slotPortrait = {
+    positionOffset = { 0, 0 },
+    scale = { 1, 1 },
+  },
+  -- flat = true remove inclinação/perspetiva no desenho do motor.
   -- Imagem principal/retrato (normalmente rosto). Escala X/Y independente.
   characterImage = {
     -- Retrato principal numa área retangular próxima do centro do ecrã.
@@ -859,6 +865,34 @@ function layout.applyPortraitTransform(anim, layer, baseScale)
         animSetXAngle(anim, 0)
         animSetYAngle(anim, 0)
         animSetProjection(anim, "orthographic")
+    end
+    return true
+end
+
+-- Ajusta apenas o retrato pequeno desenhado dentro da célula da grelha.
+-- O deslocamento é relativo ao tamanho do slot; não altera posição/tamanho da grelha.
+function layout.applySlotPortraitTransform(item, motif)
+    if not layout.enabled or item == nil or motif == nil
+        or motif.select_info == nil or motif.select_info.cell == nil then
+        return false
+    end
+
+    local cfg = layout.slotPortrait or {}
+    local offset = cfg.positionOffset or {0, 0}
+    local size = motif.select_info.cell.size or {0, 0}
+    if type(offset) == "table" then
+        if type(offset[1]) == "number" then
+            item.x = item.x + size[1] * offset[1] / 100
+        end
+        if type(offset[2]) == "number" then
+            item.y = item.y + size[2] * offset[2] / 100
+        end
+    end
+
+    local scale = cfg.scale or {1, 1}
+    if type(item.scale) == "table" and type(scale) == "table"
+        and type(scale[1]) == "number" and type(scale[2]) == "number" then
+        item.scale = {item.scale[1] * scale[1], item.scale[2] * scale[2]}
     end
     return true
 end
