@@ -1419,6 +1419,13 @@ input[type=file]{padding:3px}
   function updateEditorMetadata(root) {
     const P = IKE.project;
     const editor = tableField(root, 'editor');
+    const editorGrid = tableField(editor, 'grid');
+    const first = universes[0];
+    if (first) {
+      luaSet(editorGrid, 'slotWidth', first.cellW);
+      luaSet(editorGrid, 'slotHeight', first.cellH);
+      luaSet(editorGrid, 'slotSizeExplicit', true);
+    }
     const grid = tableField(root, 'grid');
     const universes = P.universes;
     const cols = Math.max(1, ...universes.map((u) => IKE.q.cols(u)));
@@ -1525,7 +1532,10 @@ input[type=file]{padding:3px}
     const count = Math.max(countDefault, metaItems.length);
     const gap = isT(grid) ? luaNumber(luaGet(grid, 'groupGapY'), 24) : 24;
     const gridGap = isT(grid) ? luaPairValues(luaGet(grid, 'gap'), 2, 2) : [2, 2];
-    const slotSize = isT(grid) ? luaPairValues(luaGet(grid, 'slotSize'), 40, 40) : [40, 40];
+    const editorGrid = isT(editor) ? luaGet(editor, 'grid') : null;
+    const slotSize = isT(editorGrid)
+      ? [luaNumber(luaGet(editorGrid, 'slotWidth'), 40), luaNumber(luaGet(editorGrid, 'slotHeight'), 40)]
+      : (isT(grid) ? luaPairValues(luaGet(grid, 'slotSize'), 40, 40) : [40, 40]);
     const units = [];
     for (let ui = 0; ui < count; ui++) {
       const meta = metaItems[ui] && isT(metaItems[ui].v) ? metaItems[ui].v : T([]);
