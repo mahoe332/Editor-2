@@ -894,6 +894,7 @@ input[type=file]{padding:3px}
     const h = header && header.trim() ? header.replace(/\s+$/, '') + '\n' : '';
     return h + 'return ' + ser(value, 0) + '\n';
   }
+  function serializeTable(value) { return ser(value, 0); }
 
   const T = (items) => ({ t: 'table', items });
   IKE.Lua = { parse, serialize, T, isTbl, get: (tbl, key) => { const it = tbl.items.find((i) => i.k === key); return it ? it.v : undefined; } };
@@ -939,6 +940,11 @@ input[type=file]{padding:3px}
     const p = {
       format: 'ikemen-select-editor', version: 1,
       meta: { name: 'Projeto sem nome', localcoordW: 1280, localcoordH: 720, universeGap: 24, originX: 24, originY: 16 },
+      presentation: {
+        characterImage: { x: 39.02479338842975, y: 30.375606375606374, scaleX: 1, scaleY: 1 },
+        playerFace: { x: null, y: null, scaleX: 1, scaleY: 1 },
+        characterName: { x: 38.52892561983471, y: 15.475398475398475, offsetX: 0, offsetY: 0 },
+      },
       assets: {}, library: [], universes: [],
       raw: { selectDef: null, layoutLua: null, systemDef: null },
     };
@@ -999,7 +1005,7 @@ input[type=file]{padding:3px}
   G.gridW = (u) => { const c = Q.cols(u); return c ? c * (u.cellW + u.spacingX) - u.spacingX : 0; };
   G.gridH = (u) => (u.rows.length ? u.rows.length * (u.cellH + u.spacingY) - u.spacingY : 0);
   G.gridPos = (u, ri, ci) => ({ x: u.offsetX + ci * (u.cellW + u.spacingX), y: LABEL_H + ri * (u.cellH + u.spacingY) });
-  G.height = (u) => LABEL_H + Math.max(G.gridH(u), u.face.show ? G.faceRect(u).y + G.faceRect(u).h - LABEL_H : 0);
+  G.height = (u) => LABEL_H + G.gridH(u);
   G.faceRect = (u) => {
     const f = u.face;
     return { x: f.x != null ? f.x : u.offsetX + G.gridW(u) + 30, y: f.y != null ? f.y : LABEL_H, w: f.w != null ? f.w : 220, h: f.h != null ? f.h : Math.max(G.gridH(u), 120) };
@@ -1082,7 +1088,7 @@ input[type=file]{padding:3px}
     let maxR = 0;
     P.universes.forEach((u) => {
       const h = G.height(u);
-      out[u.id] = { x: P.meta.originX, y, w: Math.max(G.gridW(u) + u.offsetX, u.face.show ? G.faceRect(u).x + G.faceRect(u).w : 0), h };
+      out[u.id] = { x: P.meta.originX, y: y + (u.offsetY || 0), w: Math.max(1, G.gridW(u) + u.offsetX), h };
       maxR = Math.max(maxR, out[u.id].x + out[u.id].w);
       y += h + P.meta.universeGap;
     });
@@ -1203,6 +1209,10 @@ input[type=file]{padding:3px}
     if (!p || p.format !== 'ikemen-select-editor') throw new Error('Ficheiro de projeto inválido (formato desconhecido).');
     const base = IKE.newProject();
     p.meta = Object.assign(base.meta, p.meta || {});
+    p.presentation = p.presentation || {};
+    p.presentation.characterImage = Object.assign(base.presentation.characterImage, p.presentation.characterImage || {});
+    p.presentation.playerFace = Object.assign(base.presentation.playerFace, p.presentation.playerFace || {});
+    p.presentation.characterName = Object.assign(base.presentation.characterName, p.presentation.characterName || {});
     p.assets = p.assets || {}; p.library = (p.library || []).map((c) => Object.assign(D.library(), c, { assets: Object.assign({ small: null, big: null, stand: null }, c.assets || {}) }));
     p.raw = Object.assign({ selectDef: null, layoutLua: null, systemDef: null }, p.raw || {});
     p.universes = (p.universes || []).map((u) => {
@@ -1252,213 +1262,313 @@ input[type=file]{padding:3px}
     face: [['show', 'show', true], ['x', 'x', null], ['y', 'y', null], ['w', 'w', 220], ['h', 'h', null], ['clip', 'clip', true]],
   };
 
-  /* ---------- modelo -> Lua ---------- */
-  function objToItems(o, map) {
-    const items = [];
-    map.forEach(([mk, lk]) => { if (o[mk] !== null && o[mk] !== undefined) items.push({ k: lk, v: o[mk] }); });
-    if (o._x) o._x.forEach((it) => items.push(it));
-    return items;
+  /* ---------- integração com o select_layout.lua real do motor ---------- */
+  function luaGet(tbl, key) {
+    if (!isT(tbl)) return undefined;
+    for (let i = tbl.items.length - 1; i >= 0; i--) if (tbl.items[i].k === key) return tbl.items[i].v;
+    return undefined;
   }
-  function same(o, def) { return Object.keys(def).every((k) => o[k] === def[k]); }
-
-  function srcToLua(src, assetNames, kindAuto) {
-    src = src || { type: 'auto' };
-    if (src.type === 'asset') {
-      if (src.sff) return T([{ k: 'type', v: 'sff' }, { k: 'group', v: src.sff.group }, { k: 'index', v: src.sff.index }]);
-      if (src.assetId && assetNames[src.assetId]) return T([{ k: 'type', v: 'file' }, { k: 'path', v: assetNames[src.assetId] }]);
-      if (src.file) return T([{ k: 'type', v: 'file' }, { k: 'path', v: src.file }]);
-    }
-    return T([{ k: 'type', v: 'auto' }]);
-  }
-
-  function slotToLua(s, assetNames) {
-    const items = [{ k: 'kind', v: s.kind }];
-    if (s.kind === 'char') {
-      const ch = IKE.q.char(s.charId);
-      if (ch) items.push({ k: 'char', v: ch.ref });
-      if (s.entry.rest) items.push({ k: 'params', v: s.entry.rest });
-    }
-    const defCell = IKE.defaults.cell();
-    if (s.kind === 'char' || !same(s.cell, defCell)) items.push({ k: 'cell', v: T(objToItems(s.cell, MAP.cell)) });
-    if (s.kind === 'char') {
-      items.push({ k: 'image', v: T(objToItems(s.image, MAP.image).concat([{ k: 'source', v: srcToLua(s.image.src, assetNames) }])) });
-      items.push({ k: 'name', v: T(objToItems(s.name, MAP.name)) });
-      items.push({ k: 'sprite', v: T(objToItems(s.sprite, MAP.sprite).concat([{ k: 'source', v: srcToLua(s.sprite.src, assetNames) }])) });
-    }
-    if (s.extra) s.extra.forEach((it) => items.push(it));
-    return T(items);
-  }
-
-  function assetNameMap() {
-    const names = {}, used = new Set();
-    const P = IKE.project;
-    const need = new Set();
-    IKE.q.flat().forEach((s) => {
-      [s.image.src, s.sprite.src].forEach((src) => { if (src && src.type === 'asset' && src.assetId && !src.sff) need.add(src.assetId); });
-    });
-    need.forEach((id) => {
-      const a = P.assets[id]; if (!a) return;
-      let base = IKE.safeFileName(a.name || id), n = base, i = 1;
-      while (used.has(n.toLowerCase())) { const e = base.lastIndexOf('.'); n = e > 0 ? base.slice(0, e) + '_' + (++i) + base.slice(e) : base + '_' + (++i); }
-      used.add(n.toLowerCase());
-      names[id] = 'select_assets/' + n;
-    });
-    return names;
-  }
-
-  function buildLayoutTable(assetNames) {
-    const P = IKE.project;
-    const cols = Math.max(1, ...P.universes.map((u) => IKE.q.cols(u)));
-    const rowsTotal = P.universes.reduce((n, u) => n + u.rows.length, 0);
-    const uItems = P.universes.map((u) => {
-      const it = [
-        { k: 'name', v: u.name },
-        { k: 'cell', v: T([{ k: 'w', v: u.cellW }, { k: 'h', v: u.cellH }]) },
-        { k: 'spacing', v: T([{ k: 'x', v: u.spacingX }, { k: 'y', v: u.spacingY }]) },
-        { k: 'offset_x', v: u.offsetX },
-        { k: 'face', v: T(objToItems(u.face, MAP.face)) },
-        { k: 'rows', v: T(u.rows.map((r) => ({ k: null, v: T(r.slots.map((s) => ({ k: null, v: slotToLua(s, assetNames) }))) }))) },
-      ];
-      if (u.extra) u.extra.forEach((x) => it.push(x));
-      return { k: null, v: T(it) };
-    });
-    const top = [
-      { k: 'schema', v: 'ikemen-select-layout' },
-      { k: 'version', v: 1 },
-      { k: 'localcoord', v: T([{ k: null, v: P.meta.localcoordW }, { k: null, v: P.meta.localcoordH }]) },
-      { k: 'origin', v: T([{ k: null, v: P.meta.originX }, { k: null, v: P.meta.originY }]) },
-      { k: 'universe_gap', v: P.meta.universeGap },
-      { k: 'engine_hint', v: T([{ k: 'columns', v: cols }, { k: 'rows', v: rowsTotal }]) },
-      { k: 'universes', v: T(uItems) },
-    ];
-    const raw = P.raw.layoutLua;
-    if (raw && raw.extra) raw.extra.forEach((x) => top.push(x));
-    return T(top);
-  }
-
-  const LUA_DOC = [
-    '-- select_layout.lua — gerado pelo Ikemen Select Editor',
-    '-- Esquema "ikemen-select-layout" v1. Coordenadas em pixels do localcoord. Posições x/y de células são relativas à grelha do universo;',
-    '-- image.* é relativo à célula, name.* e sprite.* são relativos à janela "face" do universo (name.where = "face") ou à célula (name.where = "slot").',
-    '-- source.type: "auto" (retrato 9000,0 / sprite de pé), "sff" (group,index) ou "file" (caminho em select_assets/).',
-    '-- ATENÇÃO: o Ikemen GO ainda NÃO lê este ficheiro. Ver README ("Estado de integração").',
-  ].join('\n');
-
-  function exportLayoutLua() {
-    const names = assetNameMap();
-    const raw = IKE.project.raw.layoutLua;
-    const header = raw && raw.header ? raw.header : LUA_DOC;
-    return { text: L().serialize(buildLayoutTable(names), header), assetNames: names };
-  }
-
-  /* ---------- Lua -> modelo ---------- */
-  function itemsToObj(tbl, map, def) {
-    const o = def;
-    const known = map.map((m) => m[1]);
-    const x = [];
+  function luaSet(tbl, key, value) {
+    if (!isT(tbl)) throw new Error('Tabela Lua inválida ao definir ' + key);
+    let found = false;
+    const out = [];
     tbl.items.forEach((it) => {
-      const m = map.find((mm) => mm[1] === it.k);
-      if (m) o[m[0]] = it.v;
-      else if (!(it.k === 'source')) x.push(it);
+      if (it.k !== key) out.push(it);
+      else if (!found) { out.push({ k: key, v: value }); found = true; }
     });
-    if (x.length) o._x = x; else delete o._x;
-    return o;
+    if (!found) out.push({ k: key, v: value });
+    tbl.items = out;
+    return value;
   }
-  function luaToSrc(tbl, ch, which) {
-    if (!isT(tbl)) return { type: 'auto' };
-    const get = (k) => { const it = tbl.items.find((i) => i.k === k); return it ? it.v : undefined; };
-    const type = get('type');
-    if (type === 'sff') {
-      const group = get('group'), index = get('index');
-      let assetId = null;
-      if (ch) { if (group === 9000 && index === 0) assetId = ch.assets.small; else if (group === 9000 && index === 1) assetId = ch.assets.big; }
-      return { type: 'asset', assetId, sff: { group, index } };
+  function luaClone(v) {
+    if (!isT(v)) return v;
+    return T(v.items.map((it) => ({ k: it.k, v: luaClone(it.v) })));
+  }
+  function luaArray(values) {
+    return T(values.map((v) => ({ k: null, v })));
+  }
+  function luaPair(a, b) { return luaArray([a == null ? null : a, b == null ? null : b]); }
+  function tableField(tbl, key) {
+    let v = luaGet(tbl, key);
+    if (!isT(v)) { v = T([]); luaSet(tbl, key, v); }
+    return v;
+  }
+  function luaNumber(v, fallback) { return typeof v === 'number' && Number.isFinite(v) ? v : fallback; }
+
+  /* Extrai apenas a tabela literal, sem executar Lua. O restante do script do motor
+   * (funções, hooks e return layout) fica guardado byte a byte e volta a ser usado. */
+  function extractLayoutTable(source) {
+    const localDecl = /(?:^|[\r\n])[ \t]*local[ \t]+layout[ \t]*=[ \t]*/m.exec(source);
+    const returnDecl = localDecl ? null : /(?:^|[\r\n])[ \t]*return[ \t]*/m.exec(source);
+    const decl = localDecl || returnDecl;
+    if (!decl) throw new Error('Não encontrei "local layout = { ... }" nem "return { ... }" neste Lua.');
+    let start = decl.index + decl[0].length;
+    while (/\s/.test(source[start] || '')) start++;
+    if (source[start] !== '{') throw new Error('A configuração layout deve ser uma tabela literal Lua.');
+    let depth = 0, quote = '', longClose = null;
+    for (let i = start; i < source.length; i++) {
+      const c = source[i], n = source[i + 1];
+      if (longClose) {
+        if (source.slice(i, i + longClose.length) === longClose) { i += longClose.length - 1; longClose = null; }
+        continue;
+      }
+      if (quote) {
+        if (c === '\\') { i++; continue; }
+        if (c === quote) quote = '';
+        continue;
+      }
+      if (c === '"' || c === "'") { quote = c; continue; }
+      if (c === '-' && n === '-') {
+        let j = i + 2;
+        if (source[j] === '[') {
+          j++;
+          while (source[j] === '=') j++;
+          if (source[j] === '[') {
+            const eq = source.slice(i + 3, j);
+            longClose = ']' + eq + ']';
+            i = j;
+            continue;
+          }
+        }
+        const nl = source.indexOf('\n', i + 2);
+        i = nl < 0 ? source.length : nl;
+        continue;
+      }
+      if (c === '[') {
+        let j = i + 1;
+        while (source[j] === '=') j++;
+        if (source[j] === '[') {
+          const eq = source.slice(i + 1, j);
+          longClose = ']' + eq + ']';
+          i = j;
+          continue;
+        }
+      }
+      if (c === '{') depth++;
+      else if (c === '}') {
+        depth--;
+        if (depth === 0) {
+          const end = i + 1;
+          const parsed = L().parse(source.slice(start, end));
+          if (!isT(parsed.value)) throw new Error('A configuração layout não é uma tabela.');
+          return { value: parsed.value, start, end, header: parsed.header };
+        }
+        if (depth < 0) break;
+      }
     }
-    if (type === 'file') return { type: 'asset', assetId: null, file: get('path') };
-    return { type: 'auto' };
+    throw new Error('A tabela layout não foi fechada corretamente.');
   }
 
+  function characterDefPath(ch) {
+    let path = '';
+    if (ch.defFile) path = (ch.folder ? ch.folder + '/' : '') + ch.defFile;
+    else if (/\.def$/i.test(ch.ref || '')) path = ch.ref;
+    else if (ch.folder) path = ch.folder + '/' + IKE.baseName(ch.folder) + '.def';
+    else path = ch.ref || ch.name || '';
+    path = IKE.normPath(path).replace(/^chars\//i, '').replace(/^\/+/, '');
+    if (!path) throw new Error('O personagem "' + (ch.displayName || ch.name || ch.ref) + '" não tem caminho .def definido.');
+    if (path.split('/').some((part) => part === '..' || part === '.')) throw new Error('Caminho .def inválido: ' + path);
+    if (!/\.def$/i.test(path)) {
+      const folder = path.replace(/\/+$/, '');
+      const leaf = IKE.baseName(folder);
+      path = folder + '/' + leaf + '.def';
+    }
+    return path;
+  }
+  function buildCharacterRoster() {
+    const out = [];
+    IKE.project.universes.forEach((u, ui) => {
+      const cols = Math.max(1, IKE.q.cols(u));
+      u.rows.forEach((row, ri) => row.slots.forEach((slot, ci) => {
+        if (slot.kind !== 'char' || !slot.charId) return;
+        const ch = IKE.q.char(slot.charId);
+        if (!ch) return;
+        out.push(T([
+          { k: 'def', v: characterDefPath(ch) },
+          { k: 'universe', v: ui + 1 },
+          { k: 'slot', v: ri * cols + ci + 1 },
+        ]));
+      }));
+    });
+    return luaArray(out);
+  }
+  function updatePresentationTree(root) {
+    const P = IKE.project, pr = P.presentation || {};
+    const ci = pr.characterImage || {};
+    const ps = pr.playerFace || {};
+    const nm = pr.characterName || {};
+    const image = tableField(root, 'characterImage');
+    luaSet(image, 'position', ci.x == null || ci.y == null ? null : luaPair(ci.x, ci.y));
+    luaSet(image, 'scale', luaPair(luaNumber(ci.scaleX, 1), luaNumber(ci.scaleY, 1)));
+    const elements = tableField(root, 'elements');
+    const playerFace = tableField(elements, 'playerFace');
+    luaSet(playerFace, 'position', ps.x == null || ps.y == null ? null : luaPair(ps.x, ps.y));
+    luaSet(playerFace, 'scale', luaPair(luaNumber(ps.scaleX, 1), luaNumber(ps.scaleY, 1)));
+    const name = tableField(root, 'characterName');
+    luaSet(name, 'position', nm.x == null || nm.y == null ? null : luaPair(nm.x, nm.y));
+    luaSet(name, 'offset', luaPair(luaNumber(nm.offsetX, 0), luaNumber(nm.offsetY, 0)));
+  }
+  function updateEditorMetadata(root) {
+    const P = IKE.project;
+    const editor = tableField(root, 'editor');
+    const grid = tableField(root, 'grid');
+    const universes = P.universes;
+    const cols = Math.max(1, ...universes.map((u) => IKE.q.cols(u)));
+    const rows = Math.max(1, ...universes.map((u) => u.rows.length));
+    luaSet(grid, 'groupColumns', cols);
+    luaSet(grid, 'groupRows', rows);
+    luaSet(grid, 'groupCount', Math.max(1, universes.length));
+    luaSet(grid, 'groupGapY', luaNumber(P.meta.universeGap, 52));
+    if (universes[0]) luaSet(grid, 'gap', luaPair(luaNumber(universes[0].spacingX, 0), luaNumber(universes[0].spacingY, 0)));
+    const oldUniverses = luaGet(editor, 'universes');
+    const oldItems = isT(oldUniverses) ? oldUniverses.items : [];
+    const newItems = universes.map((u, ui) => {
+      const old = oldItems[ui] && isT(oldItems[ui].v) ? luaClone(oldItems[ui].v) : T([]);
+      const uCols = Math.max(1, IKE.q.cols(u));
+      const uRows = Math.max(1, u.rows.length);
+      luaSet(old, 'name', u.name);
+      luaSet(old, 'cols', uCols);
+      luaSet(old, 'rows', uRows);
+      luaSet(old, 'gap', luaNumber(P.meta.universeGap, 52));
+      luaSet(old, 'offsetX', luaNumber(u.offsetX, 0) * 100 / Math.max(1, P.meta.localcoordW));
+      luaSet(old, 'offsetY', luaNumber(u.offsetY, 0) * 100 / Math.max(1, P.meta.localcoordH));
+      const oldSlots = luaGet(old, 'slots');
+      const oldSlotItems = isT(oldSlots) ? oldSlots.items : [];
+      const slots = [];
+      u.rows.forEach((row, ri) => row.slots.forEach((s, ci) => {
+        const index = ri * uCols + ci;
+        const entry = oldSlotItems[index] && isT(oldSlotItems[index].v) ? luaClone(oldSlotItems[index].v) : T([]);
+        luaSet(entry, 'id', 'u' + ui + 's' + index);
+        luaSet(entry, 'x', s.cell.dx == null ? null : s.cell.dx);
+        luaSet(entry, 'y', s.cell.dy == null ? null : s.cell.dy);
+        luaSet(entry, 'w', s.cell.w == null ? null : s.cell.w);
+        luaSet(entry, 'h', s.cell.h == null ? null : s.cell.h);
+        slots.push(entry);
+      }));
+      luaSet(old, 'slots', luaArray(slots));
+      return old;
+    });
+    luaSet(editor, 'universes', luaArray(newItems));
+    luaSet(editor, 'selectedUniverse', Math.max(1, universes.findIndex((u) => u.id === IKE.ui.selUniverse) + 1));
+    luaSet(editor, 'positionUnits', 'percent');
+  }
+
+  function buildEngineLayoutTable() {
+    const raw = IKE.project.raw.layoutLua;
+    const root = raw && isT(raw.tree) ? luaClone(raw.tree) : T([]);
+    luaSet(root, 'characters', buildCharacterRoster());
+    updateEditorMetadata(root);
+    updatePresentationTree(root);
+    return root;
+  }
+  function exportLayoutLua() {
+    const raw = IKE.project.raw.layoutLua;
+    if (!raw || typeof raw.source !== 'string' || !Number.isInteger(raw.tableStart) || !Number.isInteger(raw.tableEnd)) {
+      throw new Error('Importa primeiro o select_layout.lua completo do motor. Assim o editor preserva as funções de scroll, grelha e desenho, alterando apenas a tabela de configuração.');
+    }
+    const tableText = L().serializeTable(buildEngineLayoutTable());
+    const text = raw.source.slice(0, raw.tableStart) + tableText + raw.source.slice(raw.tableEnd);
+    return { text, assetNames: {} };
+  }
+
+  /* ---------- Lua -> modelo do editor ---------- */
   function ensureChar(ref) {
     let ch = IKE.q.charByRef(ref);
     if (!ch) {
       const base = IKE.stripExt(IKE.baseName(ref));
-      ch = IKE.lib.upsert({ ref, name: base, displayName: base, hasFiles: false, missing: true });
+      ch = IKE.lib.upsert({ ref, name: base, displayName: base, folder: IKE.dirName(ref), defFile: IKE.baseName(ref), hasFiles: false, missing: true });
     }
     return ch;
   }
-
-  function luaToSlot(tbl) {
-    const s = IKE.defaults.slot();
-    const x = [];
-    tbl.items.forEach((it) => {
-      switch (it.k) {
-        case 'kind': s.kind = ['char', 'random', 'empty'].includes(it.v) ? it.v : 'empty'; break;
-        case 'char': s.charId = ensureChar(String(it.v)).id; break;
-        case 'params': s.entry.rest = String(it.v); break;
-        case 'cell': if (isT(it.v)) itemsToObj(it.v, MAP.cell, s.cell); break;
-        case 'image': if (isT(it.v)) { itemsToObj(it.v, MAP.image, s.image); s._srcI = it.v.items.find((i) => i.k === 'source'); } break;
-        case 'name': if (isT(it.v)) itemsToObj(it.v, MAP.name, s.name); break;
-        case 'sprite': if (isT(it.v)) { itemsToObj(it.v, MAP.sprite, s.sprite); s._srcS = it.v.items.find((i) => i.k === 'source'); } break;
-        default: x.push(it);
-      }
-    });
-    if (s.kind === 'char' && !s.charId) s.kind = 'empty';
-    const ch = s.charId ? IKE.q.char(s.charId) : null;
-    s.image.src = luaToSrc(s._srcI && s._srcI.v, ch, 'image'); s.sprite.src = luaToSrc(s._srcS && s._srcS.v, ch, 'sprite');
-    delete s._srcI; delete s._srcS;
-    if (x.length) s.extra = x;
-    return s;
+  function luaPairValues(v, fallbackX, fallbackY) {
+    if (!isT(v) || v.items.length < 2) return [fallbackX, fallbackY];
+    return [luaNumber(v.items[0].v, fallbackX), luaNumber(v.items[1].v, fallbackY)];
   }
-
-  /* Importa um select_layout.lua. Devolve um relatório. Não altera o projeto se der erro. */
-  function importLayoutLua(text) {
-    const parsed = L().parse(text);
-    const top = parsed.value;
-    const get = (k) => { const it = top.items.find((i) => i.k === k); return it ? it.v : undefined; };
+  function importPresentation(root, P) {
+    const ci = luaGet(root, 'characterImage');
+    const cip = isT(ci) ? luaPairValues(luaGet(ci, 'position'), P.presentation.characterImage.x, P.presentation.characterImage.y) : [P.presentation.characterImage.x, P.presentation.characterImage.y];
+    const cis = isT(ci) ? luaPairValues(luaGet(ci, 'scale'), 1, 1) : [1, 1];
+    P.presentation.characterImage = { x: cip[0], y: cip[1], scaleX: cis[0], scaleY: cis[1] };
+    const elements = luaGet(root, 'elements');
+    const face = isT(elements) ? luaGet(elements, 'playerFace') : null;
+    const fp = isT(face) ? luaPairValues(luaGet(face, 'position'), null, null) : [null, null];
+    const fs = isT(face) ? luaPairValues(luaGet(face, 'scale'), 1, 1) : [1, 1];
+    P.presentation.playerFace = { x: fp[0], y: fp[1], scaleX: fs[0], scaleY: fs[1] };
+    const name = luaGet(root, 'characterName');
+    const np = isT(name) ? luaPairValues(luaGet(name, 'position'), P.presentation.characterName.x, P.presentation.characterName.y) : [P.presentation.characterName.x, P.presentation.characterName.y];
+    const no = isT(name) ? luaPairValues(luaGet(name, 'offset'), 0, 0) : [0, 0];
+    P.presentation.characterName = { x: np[0], y: np[1], offsetX: no[0], offsetY: no[1] };
+  }
+  function importEngineLayout(root, source, tableStart, tableEnd, header) {
     const P = IKE.project;
-    const universes = get('universes');
-    const known = ['schema', 'version', 'localcoord', 'origin', 'universe_gap', 'engine_hint', 'universes'];
-    const report = { universes: 0, slots: 0, preservedOnly: false, extras: 0 };
-    if (!isT(universes) || get('schema') !== 'ikemen-select-layout') {
-      // formato desconhecido: guardado intacto e reescrito tal como veio
-      P.raw.layoutLua = { header: parsed.header, extra: top.items };
-      report.preservedOnly = true; report.extras = top.items.length;
-      return report;
+    const grid = luaGet(root, 'grid');
+    const editor = luaGet(root, 'editor');
+    const metaUniverses = isT(editor) ? luaGet(editor, 'universes') : null;
+    const metaItems = isT(metaUniverses) ? metaUniverses.items : [];
+    const colsDefault = Math.max(1, Math.floor(luaNumber(isT(grid) ? luaGet(grid, 'groupColumns') : null, 7)));
+    const rowsDefault = Math.max(1, Math.floor(luaNumber(isT(grid) ? luaGet(grid, 'groupRows') : null, 5)));
+    const countDefault = Math.max(1, Math.floor(luaNumber(isT(grid) ? luaGet(grid, 'groupCount') : null, metaItems.length || 1)));
+    const count = Math.max(countDefault, metaItems.length);
+    const gap = isT(grid) ? luaNumber(luaGet(grid, 'groupGapY'), 24) : 24;
+    const gridGap = isT(grid) ? luaPairValues(luaGet(grid, 'gap'), 2, 2) : [2, 2];
+    const slotSize = isT(grid) ? luaPairValues(luaGet(grid, 'slotSize'), 40, 40) : [40, 40];
+    const units = [];
+    for (let ui = 0; ui < count; ui++) {
+      const meta = metaItems[ui] && isT(metaItems[ui].v) ? metaItems[ui].v : T([]);
+      const name = String(luaGet(meta, 'name') || ('Universo ' + (ui + 1)));
+      const cols = Math.max(1, Math.floor(luaNumber(luaGet(meta, 'cols'), colsDefault)));
+      const rows = Math.max(1, Math.floor(luaNumber(luaGet(meta, 'rows'), rowsDefault)));
+      const u = IKE.defaults.universe(name, cols, rows);
+      u.cellW = slotSize[0] || 40; u.cellH = slotSize[1] || 40;
+      u.spacingX = gridGap[0]; u.spacingY = gridGap[1];
+      u.offsetX = luaNumber(luaGet(meta, 'offsetX'), 0) * P.meta.localcoordW / 100;
+      u.offsetY = luaNumber(luaGet(meta, 'offsetY'), 0) * P.meta.localcoordH / 100;
+      const slotMeta = luaGet(meta, 'slots');
+      const slotItems = isT(slotMeta) ? slotMeta.items : [];
+      u.rows.forEach((row, ri) => row.slots.forEach((s, ci) => {
+        const md = slotItems[ri * cols + ci] && isT(slotItems[ri * cols + ci].v) ? slotItems[ri * cols + ci].v : null;
+        if (!md) return;
+        s.cell.dx = luaNumber(luaGet(md, 'x'), 0);
+        s.cell.dy = luaNumber(luaGet(md, 'y'), 0);
+        s.cell.w = luaGet(md, 'w') == null ? null : luaNumber(luaGet(md, 'w'), null);
+        s.cell.h = luaGet(md, 'h') == null ? null : luaNumber(luaGet(md, 'h'), null);
+      }));
+      units.push(u);
     }
-    const newU = [];
-    universes.items.forEach((uit) => {
-      if (!isT(uit.v)) return;
-      const u = IKE.defaults.universe('Universo', 0, 0);
-      const x = [];
-      uit.v.items.forEach((it) => {
-        switch (it.k) {
-          case 'name': u.name = String(it.v); break;
-          case 'cell': if (isT(it.v)) it.v.items.forEach((c) => { if (c.k === 'w') u.cellW = c.v; if (c.k === 'h') u.cellH = c.v; }); break;
-          case 'spacing': if (isT(it.v)) it.v.items.forEach((c) => { if (c.k === 'x') u.spacingX = c.v; if (c.k === 'y') u.spacingY = c.v; }); break;
-          case 'offset_x': u.offsetX = it.v; break;
-          case 'face': if (isT(it.v)) itemsToObj(it.v, MAP.face, u.face); break;
-          case 'rows':
-            if (isT(it.v)) it.v.items.forEach((rit) => {
-              if (!isT(rit.v)) return;
-              const row = { id: IKE.uid('r'), slots: [] };
-              rit.v.items.forEach((sit) => { if (isT(sit.v)) { row.slots.push(luaToSlot(sit.v)); report.slots++; } });
-              u.rows.push(row);
-            });
-            break;
-          default: x.push(it);
-        }
-      });
-      if (x.length) u.extra = x;
-      newU.push(u);
+    const roster = luaGet(root, 'characters');
+    let characters = 0;
+    if (isT(roster)) roster.items.forEach((it) => {
+      if (!isT(it.v)) return;
+      const def = luaGet(it.v, 'def');
+      const group = Math.floor(luaNumber(luaGet(it.v, 'universe'), 1));
+      const slot = Math.floor(luaNumber(luaGet(it.v, 'slot'), 1));
+      if (typeof def !== 'string' || !def.trim() || group < 1 || group > units.length || slot < 1) return;
+      const u = units[group - 1];
+      const cols = Math.max(1, IKE.q.cols(u));
+      const ri = Math.floor((slot - 1) / cols), ci = (slot - 1) % cols;
+      if (!u.rows[ri] || !u.rows[ri].slots[ci]) return;
+      const ch = ensureChar(def);
+      IKE.ops.assignChar(u.rows[ri].slots[ci], ch.id);
+      characters++;
     });
-    P.universes = newU; report.universes = newU.length;
-    const lc = get('localcoord'); if (isT(lc) && lc.items.length >= 2) { P.meta.localcoordW = lc.items[0].v; P.meta.localcoordH = lc.items[1].v; }
-    const og = get('origin'); if (isT(og) && og.items.length >= 2) { P.meta.originX = og.items[0].v; P.meta.originY = og.items[1].v; }
-    const gap = get('universe_gap'); if (typeof gap === 'number') P.meta.universeGap = gap;
-    const extra = top.items.filter((it) => !known.includes(it.k));
-    P.raw.layoutLua = { header: parsed.header, extra };
-    report.extras = extra.length;
-    return report;
+    P.universes = units;
+    P.meta.universeGap = gap;
+    if (isT(editor)) {
+      const selected = Math.floor(luaNumber(luaGet(editor, 'selectedUniverse'), 1));
+      P.meta.originX = 24; P.meta.originY = 16;
+      IKE.ui.selUniverse = units[selected - 1] ? units[selected - 1].id : (units[0] && units[0].id);
+    }
+    importPresentation(root, P);
+    const known = ['enabled','panel','grid','slots','characterImage','characterName','cursor','elements','characters','editor'];
+    const extra = root.items.filter((it) => !known.includes(it.k));
+    P.raw.layoutLua = { source, tableStart, tableEnd, header, tree: luaClone(root), extra };
+    return { universes: units.length, slots: units.reduce((n, u) => n + u.rows.reduce((m, r) => m + r.slots.length, 0), 0), characters, extras: extra.length };
+  }
+  function importLayoutLua(source) {
+    const extracted = extractLayoutTable(source);
+    const root = extracted.value;
+    if (!isT(root)) throw new Error('A tabela layout do ficheiro é inválida.');
+    return importEngineLayout(root, source, extracted.start, extracted.end, extracted.header);
   }
 
   /* ---------- select.def ---------- */
@@ -2164,8 +2274,7 @@ input[type=file]{padding:3px}
       try {
         const rep = IKE.Export.importLayoutLua(text);
         IKE.commit('Importar select_layout.lua');
-        if (rep.preservedOnly) UI.toast('Este .lua não usa o esquema "ikemen-select-layout": foi guardado intacto (' + rep.extras + ' entradas) e será reescrito na exportação, mas não alterou a grelha.', 'warn');
-        else UI.toast('select_layout.lua importado: ' + rep.universes + ' universos, ' + rep.slots + ' slots' + (rep.extras ? ', ' + rep.extras + ' chave(s) extra preservada(s)' : '') + '.', 'ok');
+        UI.toast('select_layout.lua do motor importado: ' + rep.universes + ' universos, ' + rep.slots + ' células, ' + rep.characters + ' personagem(ns) configurado(s)' + (rep.extras ? ', ' + rep.extras + ' campo(s) extra preservado(s)' : '') + '. Funções originais mantidas.', 'ok');
       } catch (e) { const p = JSON.parse(snapshot); Object.assign(IKE.project, p); throw e; }
     } catch (e) { UI.toast('select_layout.lua: ' + e.message, 'err'); }
   };
