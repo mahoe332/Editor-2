@@ -905,7 +905,7 @@ input[type=file]{padding:3px}
   function serializeTable(value) { return ser(value, 0); }
 
   const T = (items) => ({ t: 'table', items });
-  IKE.Lua = { parse, serialize, T, isTbl, get: (tbl, key) => { const it = tbl.items.find((i) => i.k === key); return it ? it.v : undefined; } };
+  IKE.Lua = { parse, serialize, serializeTable, T, isTbl, get: (tbl, key) => { const it = tbl.items.find((i) => i.k === key); return it ? it.v : undefined; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
