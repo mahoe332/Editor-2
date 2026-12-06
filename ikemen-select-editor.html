@@ -83,6 +83,13 @@ input[type=file]{padding:3px}
 .idx{position:absolute;right:1px;bottom:0;font-size:8px;color:#9aa4bd;background:rgba(0,0,0,.5);padding:0 2px}
 .face{position:absolute;background:rgba(40,46,62,.55);border:1px dashed #4a5370}.face.clip{overflow:hidden}
 .face-label{position:absolute;left:4px;top:2px;font-size:9px;color:#5c6683}
+.presentation-layer{position:absolute;left:0;top:0;pointer-events:none;z-index:10}
+.presentation-item{position:absolute;border:1px dashed #647293;background:rgba(25,31,45,.18);display:flex;align-items:center;justify-content:center;overflow:visible;pointer-events:auto}
+.presentation-item img{position:absolute;left:0;top:0;max-width:none;max-height:none;image-rendering:pixelated;pointer-events:none}
+.presentation-item .presentation-label{position:absolute;left:0;bottom:100%;font-size:10px;color:#9eadd0;white-space:nowrap;pointer-events:none}
+.presentation-item .presentation-empty{font-size:11px;color:#65708a;text-align:center;padding:5px;pointer-events:none}
+.presentation-name{position:absolute;white-space:nowrap;line-height:1.3;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;color:#fff;pointer-events:none}
+.presentation-item.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .selbox{position:absolute;border:1px solid #ffd166;pointer-events:none;z-index:20;outline:1px dashed rgba(255,209,102,.4)}
 .selbox.editing{pointer-events:auto;cursor:move}
 .selbox-tag{position:absolute;left:0;bottom:100%;font-size:calc(10px*var(--inv,1));white-space:nowrap;background:#ffd166;color:#000;padding:0 3px;pointer-events:none}
@@ -143,7 +150,8 @@ input[type=file]{padding:3px}
       </div>
       <div class="seg" title="Elemento ativo (teclas 1–4)">
         <button data-target="cell">Célula</button>
-        <button data-target="image">Imagem</button>
+        <button data-target="image">Ícone</button>
+        <button data-target="portrait">Retrato</button>
         <button data-target="name">Nome</button>
         <button data-target="sprite">Sprite</button>
       </div>
@@ -1677,23 +1685,54 @@ input[type=file]{padding:3px}
   const px = (n) => Math.round(n * 100) / 100 + 'px';
   const place = (d, r) => { d.style.left = px(r.x); d.style.top = px(r.y); d.style.width = px(r.w); d.style.height = px(r.h); };
 
-  /* ---------- retângulo do elemento ativo (relativo à origem do universo) ---------- */
+  function activePreviewSlot() {
+    const selected = Q.selected();
+    if (selected) return selected;
+    const u = Q.universe(ui.selUniverse) || IKE.project.universes[0];
+    return u ? previewSlot(u) : null;
+  }
+  function presentationSettings(target) {
+    const p = IKE.project.presentation || {};
+    return target === 'portrait' ? (p.characterImage || {}) : (p.playerFace || {});
+  }
+  function presentationAsset(target, f) {
+    if (!f || !f.slot || f.slot.kind !== 'char') return null;
+    const s = f.slot, ch = Q.char(s.charId);
+    if (!ch) return null;
+    if (target === 'portrait') return Q.asset(ch.assets.big) || Q.asset(ch.assets.small);
+    if (s.sprite.src && s.sprite.src.type === 'asset') return Q.asset(s.sprite.src.assetId);
+    return Q.asset(ch.assets.stand) || Q.asset(ch.assets.big);
+  }
+  function presentationRect(target, f) {
+    const P = IKE.project, cfg = presentationSettings(target), asset = presentationAsset(target, f);
+    const W = Math.max(1, P.meta.localcoordW || 1280), H = Math.max(1, P.meta.localcoordH || 720);
+    const isPortrait = target === 'portrait';
+    const defaultX = isPortrait ? 39.02479338842975 : 70;
+    const defaultY = isPortrait ? 30.375606375606374 : 2;
+    const sx = Math.max(0.01, Number(cfg.scaleX) || 1), sy = Math.max(0.01, Number(cfg.scaleY) || 1);
+    const w = Math.max(2, (asset ? asset.w : (isPortrait ? 240 : 120)) * sx);
+    const h = Math.max(2, (asset ? asset.h : (isPortrait ? 250 : 210)) * sy);
+    return { x: W * (cfg.x == null ? defaultX : cfg.x) / 100, y: H * (cfg.y == null ? defaultY : cfg.y) / 100, w, h, asset };
+  }
+  function presentationNameRect(f) {
+    const P = IKE.project, cfg = (P.presentation && P.presentation.characterName) || {};
+    const s = f && f.slot, txt = s ? Q.displayName(s) : 'Nome do personagem';
+    const size = s && s.name && s.name.size != null ? s.name.size : 24;
+    const w = Math.max(60, G.textWidth(txt || 'Nome do personagem', size, true));
+    return { x: P.meta.localcoordW * (cfg.x == null ? 38.52892561983471 : cfg.x) / 100, y: P.meta.localcoordH * (cfg.y == null ? 15.475398475398475 : cfg.y) / 100, w, h: size * 1.3 };
+  }
+
+  /* ---------- retângulo do elemento ativo ---------- */
   function targetRect(f, target) {
     const { u, ri, ci, slot: s } = f;
     const cr = G.cellRect(u, ri, ci, s);
     if (target === 'cell') return cr;
     if (target === 'image') return s.kind === 'char' ? G.imageRect(cr, s, Q.imageAsset(s)) : null;
+    if (target === 'portrait' || target === 'sprite') return s.kind === 'char' ? presentationRect(target, f) : null;
     if (target === 'name') {
       if (s.kind === 'empty') return null;
       if (s.name.where === 'slot') { const b = G.nameBox(s, cr); return { x: cr.x + b.x, y: cr.y + b.y, w: b.w, h: b.h }; }
-      if (!u.face.show) return null;
-      const fr = G.faceRect(u), b = G.nameBox(s, fr);
-      return { x: fr.x + b.x, y: fr.y + b.y, w: b.w, h: b.h };
-    }
-    if (target === 'sprite') {
-      if (s.kind !== 'char' || !u.face.show) return null;
-      const fr = G.faceRect(u), r = G.spriteRect(fr, s, Q.spriteAsset(s));
-      return { x: fr.x + r.x, y: fr.y + r.y, w: r.w, h: r.h };
+      return presentationNameRect(f);
     }
     return null;
   }
@@ -1730,26 +1769,44 @@ input[type=file]{padding:3px}
     const sid = ui.preview[u.id] || (ui.sel && ui.sel.uid === u.id ? ui.sel.sid : null);
     return sid ? Q.findSlot(u.id, sid) : null;
   }
-  function buildFace(u) {
-    const fr = G.faceRect(u);
-    const d = el('div', 'face' + (u.face.clip ? ' clip' : ''));
-    d.dataset.uid = u.id; place(d, fr);
-    const lab = el('div', 'face-label'); lab.textContent = 'Janela de apresentação (face)'; d.appendChild(lab);
-    const pv = previewSlot(u);
-    if (pv && pv.slot.kind === 'char') {
-      const s = pv.slot;
-      if (s.sprite.visible) {
-        const asset = Q.spriteAsset(s), r = G.spriteRect(fr, s, asset);
-        if (asset) { const i = imgEl(asset, r); if (s.sprite.flip) i.style.transform = 'scaleX(-1)'; d.appendChild(i); }
-        else { const ph = el('div', 'img-missing'); place(ph, r); ph.textContent = '?'; d.appendChild(ph); }
-      }
-      if (s.name.where === 'face' && s.name.visible) {
-        const b = G.nameBox(s, fr), t = el('span', 'nm face-nm');
-        t.textContent = Q.displayName(s); t.style.left = px(b.x); t.style.top = px(b.y); t.style.fontSize = px(b.size); t.style.color = s.name.color; t.style.fontWeight = s.name.bold ? '700' : '400';
-        d.appendChild(t);
-      }
+  function buildPresentationItem(f, target, label) {
+    const r = presentationRect(target, f);
+    const d = el('div', 'presentation-item ' + target);
+    d.dataset.target = target;
+    place(d, r);
+    const lab = el('div', 'presentation-label'); lab.textContent = label; d.appendChild(lab);
+    if (r.asset) {
+      const i = el('img'); i.src = r.asset.dataUrl; i.draggable = false; i.alt = '';
+      i.style.width = px(r.w); i.style.height = px(r.h); d.appendChild(i);
+    } else {
+      const ph = el('div', 'presentation-empty'); ph.textContent = f && f.slot && f.slot.kind === 'char' ? 'Imagem não carregada' : 'Seleciona um personagem';
+      d.appendChild(ph);
     }
     return d;
+  }
+  function buildPresentation() {
+    const layer = el('div', 'presentation-layer');
+    layer.style.width = (IKE.project.meta.localcoordW || 1280) + 'px';
+    layer.style.height = (IKE.project.meta.localcoordH || 720) + 'px';
+    const f = activePreviewSlot();
+    layer.appendChild(buildPresentationItem(f, 'portrait', 'Retrato do personagem · global'));
+    layer.appendChild(buildPresentationItem(f, 'sprite', 'Sprite do personagem · global'));
+    if (f && f.slot && f.slot.kind === 'char' && f.slot.name.visible) {
+      const r = presentationNameRect(f), name = el('div', 'presentation-name');
+      name.dataset.target = 'name'; name.textContent = Q.displayName(f.slot);
+      name.style.left = px(r.x); name.style.top = px(r.y); name.style.fontSize = px(r.h / 1.3);
+      layer.appendChild(name);
+    }
+    if (ui.sel && (ui.target === 'portrait' || ui.target === 'sprite' || (ui.target === 'name' && Q.selected() && Q.selected().slot.name.where !== 'slot'))) {
+      const box = buildSelBox(ui.sel.uid); if (box) layer.appendChild(box);
+    }
+    return layer;
+  }
+  function refreshPresentation() {
+    if (!world) return;
+    const old = world.querySelector('.presentation-layer');
+    const fresh = buildPresentation();
+    if (old) world.replaceChild(fresh, old); else world.appendChild(fresh);
   }
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
   function buildSelBox(u) {
@@ -1762,7 +1819,7 @@ input[type=file]{padding:3px}
     const tag = el('div', 'selbox-tag'); tag.textContent = { cell: 'Célula', image: 'Imagem', name: 'Nome', sprite: 'Sprite' }[ui.target] + ' · ' + Math.round(r.x) + ',' + Math.round(r.y) + ' · ' + Math.round(r.w) + '×' + Math.round(r.h);
     b.appendChild(tag);
     if (ui.tool === 'edit') {
-      const hs = ui.target === 'name' ? ['nw', 'ne', 'se', 'sw'] : HANDLES;
+      const hs = ui.target === 'name' && f.slot.name.where !== 'slot' ? [] : ui.target === 'name' ? ['nw', 'ne', 'se', 'sw'] : HANDLES;
       hs.forEach((h) => { const hd = el('div', 'handle h-' + h); hd.dataset.h = h; b.appendChild(hd); });
     }
     return b;
@@ -1777,8 +1834,9 @@ input[type=file]{padding:3px}
     const m = el('span', 'u-meta'); m.textContent = Q.cols(u) + '×' + u.rows.length; head.appendChild(m);
     d.appendChild(head);
     u.rows.forEach((row, ri) => row.slots.forEach((s, ci) => d.appendChild(buildSlot(u, ri, ci, s))));
-    if (u.face.show) d.appendChild(buildFace(u));
-    const sb = buildSelBox(u); if (sb) d.appendChild(sb);
+    const selected = Q.selected();
+    const localTarget = ui.target === 'cell' || ui.target === 'image' || (ui.target === 'name' && selected && selected.slot.name.where === 'slot');
+    const sb = localTarget ? buildSelBox(u) : null; if (sb) d.appendChild(sb);
     return d;
   }
 
@@ -1795,6 +1853,7 @@ input[type=file]{padding:3px}
     world.classList.toggle('pix', ui.pixelated);
     world.textContent = '';
     IKE.project.universes.forEach((u) => world.appendChild(buildUniverse(u, lay[u.id])));
+    world.appendChild(buildPresentation());
     IKE.bus.emit('zoom');
   }
   function refreshUniverse(uid) {
@@ -1803,6 +1862,7 @@ input[type=file]{padding:3px}
     const old = world.querySelector('.universe[data-uid="' + uid + '"]');
     const nu = buildUniverse(u, lay[uid]);
     if (old) world.replaceChild(nu, old); else renderAll();
+    refreshPresentation();
   }
   function setZoom(z, cx, cy) {
     z = IKE.clamp(z, 0.25, 4);
@@ -1851,8 +1911,8 @@ input[type=file]{padding:3px}
     if (hh < 2) { if (h.includes('n')) y -= 2 - hh; hh = 2; }
     return { x, y, w, h: hh };
   }
-  const snapOf = (s) => IKE.clone({ cell: s.cell, image: s.image, name: s.name, sprite: s.sprite });
-  function restoreSnap(s, sn) { ['cell', 'image', 'name', 'sprite'].forEach((k) => Object.assign(s[k], IKE.clone(sn[k]))); }
+  const snapOf = (s) => IKE.clone({ cell: s.cell, image: s.image, name: s.name, sprite: s.sprite, presentation: IKE.project.presentation });
+  function restoreSnap(s, sn) { ['cell', 'image', 'name', 'sprite'].forEach((k) => Object.assign(s[k], IKE.clone(sn[k]))); IKE.project.presentation = IKE.clone(sn.presentation); }
 
   /* move o elemento ativo (dx,dy em pixels do mundo) a partir do estado guardado em `sn` (ou do atual) */
   function applyMove(f, target, dx, dy, sn) {
@@ -1861,14 +1921,19 @@ input[type=file]{padding:3px}
     dx = Math.round(dx); dy = Math.round(dy);
     if (target === 'cell') { s.cell.dx += dx; s.cell.dy += dy; }
     else if (target === 'image') { s.image.dx += dx; s.image.dy += dy; }
-    else if (target === 'name') {
-      const cr = G.cellRect(u, ri, ci, s), cont = s.name.where === 'slot' ? cr : { w: G.faceRect(u).w, h: G.faceRect(u).h };
-      const b = G.nameBox(s, cont);
-      s.name.x = Math.round(b.ax + dx); s.name.y = Math.round(b.ay + dy); if (s.name.size == null) s.name.size = b.size;
-    } else if (target === 'sprite') {
-      const fr = G.faceRect(u), r = G.spriteRect(fr, s, Q.spriteAsset(s));
-      s.sprite.x = Math.round(r.x + dx); s.sprite.y = Math.round(r.y + dy);
-      if (s.sprite.w == null) { s.sprite.w = Math.round(r.w / (s.sprite.scale / 100)); s.sprite.h = Math.round(r.h / (s.sprite.scale / 100)); }
+    else if (target === 'portrait' || target === 'sprite') {
+      const cfg = presentationSettings(target), r = presentationRect(target, f);
+      cfg.x = (r.x + dx) * 100 / Math.max(1, IKE.project.meta.localcoordW);
+      cfg.y = (r.y + dy) * 100 / Math.max(1, IKE.project.meta.localcoordH);
+    } else if (target === 'name') {
+      if (s.name.where !== 'slot') {
+        const r = presentationNameRect(f), cfg = IKE.project.presentation.characterName;
+        cfg.x = (r.x + dx) * 100 / Math.max(1, IKE.project.meta.localcoordW);
+        cfg.y = (r.y + dy) * 100 / Math.max(1, IKE.project.meta.localcoordH);
+      } else {
+        const cr = G.cellRect(u, ri, ci, s), b = G.nameBox(s, cr);
+        s.name.x = Math.round(b.ax + dx); s.name.y = Math.round(b.ay + dy); if (s.name.size == null) s.name.size = b.size;
+      }
     }
   }
   function applyResize(f, target, R0, R, sn) {
@@ -1877,16 +1942,19 @@ input[type=file]{padding:3px}
     const cr = G.cellRect(u, ri, ci, s);
     if (target === 'cell') G.setCellRect(u, ri, ci, s, R);
     else if (target === 'image') G.setImageRect(cr, s, Q.imageAsset(s), R);
-    else if (target === 'sprite') { const fr = G.faceRect(u); G.setSpriteRect(s, { x: R.x - fr.x, y: R.y - fr.y, w: R.w, h: R.h }); }
-    else if (target === 'name') {
-      const origin = s.name.where === 'slot' ? cr : G.faceRect(u);
-      const b0 = G.nameBox(s, origin);
+    else if (target === 'portrait' || target === 'sprite') {
+      const cfg = presentationSettings(target);
+      cfg.scaleX = Math.max(0.01, (cfg.scaleX || 1) * (R.w / Math.max(1, R0.w)));
+      cfg.scaleY = Math.max(0.01, (cfg.scaleY || 1) * (R.h / Math.max(1, R0.h)));
+    }
+    else if (target === 'name' && s.name.where === 'slot') {
+      const b0 = G.nameBox(s, cr);
       const size = IKE.clamp(Math.round(b0.size * (R.h / R0.h)), 4, 400);
       s.name.size = size;
-      const b1 = G.nameBox(s, origin); // largura nova
-      let x = R.x - origin.x, y = R.y - origin.y;
-      if (R.x !== R0.x) x = R0.x + R0.w - b1.w - origin.x;
-      if (R.y !== R0.y) y = R0.y + R0.h - b1.h - origin.y;
+      const b1 = G.nameBox(s, cr);
+      let x = R.x - cr.x, y = R.y - cr.y;
+      if (R.x !== R0.x) x = R0.x + R0.w - b1.w - cr.x;
+      if (R.y !== R0.y) y = R0.y + R0.h - b1.h - cr.y;
       s.name.x = Math.round(s.name.align === 'center' ? x + b1.w / 2 : s.name.align === 'right' ? x + b1.w : x); s.name.y = Math.round(y);
     }
   }
@@ -1962,12 +2030,12 @@ input[type=file]{padding:3px}
 
   /* ---------- largar da biblioteca / do sistema de ficheiros ---------- */
   function dropTargetOf(t) {
-    const slot = t.closest && t.closest('.slot'), face = t.closest && t.closest('.face');
-    return { slot, face };
+    const slot = t.closest && t.closest('.slot'), presentation = t.closest && t.closest('.presentation-item');
+    return { slot, presentation };
   }
   async function handleDrop(e) {
     e.preventDefault();
-    const { slot, face } = dropTargetOf(e.target);
+    const { slot, presentation } = dropTargetOf(e.target);
     world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
     const dt = e.dataTransfer;
     const raw = dt.getData('application/x-ike-item');
@@ -1982,17 +2050,18 @@ input[type=file]{padding:3px}
       return;
     }
     const files = Array.from(dt.files || []);
-    if (files.length && (slot || face)) {
-      let f;
-      if (slot) f = Q.findSlot(slot.dataset.uid, slot.dataset.sid);
-      else { const u = Q.universe(face.dataset.uid); f = u && previewSlot(u); }
-      if (!f || f.slot.kind !== 'char') return IKE.UI.toast('Larga a imagem sobre um slot com um personagem.', 'warn');
+    if (files.length && (slot || presentation)) {
+      const f = slot ? Q.findSlot(slot.dataset.uid, slot.dataset.sid) : activePreviewSlot();
+      if (!f || f.slot.kind !== 'char') return IKE.UI.toast('Seleciona primeiro um personagem para associar a imagem.', 'warn');
       try {
         const a = await IKE.Mugen.fileToAsset(files[0]);
         const id = IKE.addAsset(a);
-        if (face) f.slot.sprite.src = { type: 'asset', assetId: id }; else f.slot.image.src = { type: 'asset', assetId: id };
+        if (presentation) {
+          const ch = Q.char(f.slot.charId);
+          if (presentation.dataset.target === 'portrait') ch.assets.big = id; else ch.assets.stand = id;
+        } else f.slot.image.src = { type: 'asset', assetId: id };
         select(f.u.id, f.slot.id, true);
-        IKE.commit(face ? 'Substituir sprite' : 'Substituir imagem do slot');
+        IKE.commit(presentation ? (presentation.dataset.target === 'portrait' ? 'Substituir retrato global' : 'Substituir sprite global') : 'Substituir imagem do slot');
       } catch (err) { IKE.UI.toast(err.message, 'err'); }
     }
   }
@@ -2024,8 +2093,8 @@ input[type=file]{padding:3px}
       }
       const hdr = e.target.closest('.u-head');
       if (hdr) { selectUniverse(hdr.dataset.uid); return; }
-      const fc = e.target.closest('.face');
-      if (fc) { ui.selUniverse = fc.dataset.uid; return; }
+      const globalItem = e.target.closest('.presentation-item');
+      if (globalItem && ui.sel) { ui.target = globalItem.dataset.target; IKE.bus.emit('select'); return; }
     });
     world.addEventListener('dblclick', (e) => {
       const hdr = e.target.closest('.u-head');
@@ -2045,13 +2114,13 @@ input[type=file]{padding:3px}
     });
     // largar
     world.addEventListener('dragover', (e) => {
-      const { slot, face } = dropTargetOf(e.target);
+      const { slot, presentation } = dropTargetOf(e.target);
       const t = e.dataTransfer && e.dataTransfer.types ? Array.from(e.dataTransfer.types) : [];
       if (!(t.includes('application/x-ike-item') || t.includes('Files'))) return;
-      if (!slot && !face) return;
+      if (!slot && !presentation) return;
       e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
       world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
-      (slot || face).classList.add('drop');
+      (slot || presentation).classList.add('drop');
     });
     world.addEventListener('dragleave', (e) => { if (!world.contains(e.relatedTarget)) world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop')); });
     world.addEventListener('drop', handleDrop);
