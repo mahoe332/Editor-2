@@ -1,0 +1,2725 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ikemen GO — Editor de seleção de personagens</title>
+<style>
+:root{--bg:#14161b;--panel:#1b1e25;--panel2:#222630;--line:#2c313d;--txt:#e6e9ef;--mut:#8b93a5;--acc:#4c8dff;--acc2:#2f6bd8;--ok:#3ecf8e;--warn:#f5a524;--bad:#ff5d5d}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font:13px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--acc2);border-color:var(--acc2);color:#fff}
+button.primary:hover:not(:disabled){background:var(--acc)}
+button.danger{color:#ff9a9a}button.danger:hover:not(:disabled){border-color:var(--bad)}
+button.mini{padding:2px 7px;font-size:11px}
+button.icon{padding:2px 7px;min-width:26px}
+button.wide{width:100%;margin-top:10px}
+button.on{background:var(--acc2);border-color:var(--acc)}
+input,select{background:#10121a;border:1px solid var(--line);border-radius:5px;padding:4px 6px;width:100%;min-width:0}
+input:focus,select:focus{outline:1px solid var(--acc);border-color:var(--acc)}
+input[type=checkbox]{width:auto}
+input[type=color]{padding:0;height:26px}
+input[type=file]{padding:3px}
+#topbar{display:flex;align-items:center;gap:14px;height:44px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:.3px}
+.grp{display:flex;gap:6px}.grow{flex:1;min-width:0}
+#save-state{color:var(--mut);font-size:11px}
+#main{display:grid;grid-template-columns:310px 1fr 290px;height:calc(100% - 44px)}
+#props,#library{background:var(--panel);display:flex;flex-direction:column;min-height:0}
+#props{border-right:1px solid var(--line)}#library{border-left:1px solid var(--line)}
+#tabs{display:flex;border-bottom:1px solid var(--line)}
+.tab{flex:1;border:0;border-radius:0;background:transparent;padding:8px 2px;border-bottom:2px solid transparent}
+.tab.on{border-bottom-color:var(--acc);color:#fff}
+#props-body{flex:1;overflow:auto;padding:10px}
+.crumb{font-weight:600;margin-bottom:8px;color:#cfd6e6}
+.hint{color:var(--mut);font-size:11.5px;margin:6px 0}.hint.pad{padding:10px}
+.muted{color:var(--mut);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field{display:flex;flex-direction:column;gap:2px;margin:5px 0}
+.field>span{color:var(--mut);font-size:11px}
+.field.inline{flex-direction:row;align-items:center;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.btnrow.col{flex-direction:column;margin:0}
+.sect{border:1px solid var(--line);border-radius:8px;padding:8px;margin:10px 0;background:var(--panel2)}
+.sect.active{border-color:var(--acc)}
+.sect-h{display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px}.sect-h span{flex:1}
+.assetrow,.lib-item{display:flex;align-items:center;gap:8px;padding:5px}
+.thumb{width:42px;height:42px;flex:none;background:#0d0f14 repeating-conic-gradient(#1a1d26 0 25%,#12141b 0 50%) 0 0/10px 10px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.thumb img{max-width:100%;max-height:100%;image-rendering:pixelated}
+.qm{font-size:24px;font-weight:700;color:#ffd166}
+.lbl{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.urow{display:flex;gap:4px;margin:3px 0}.urow.on .unm{border-color:var(--acc)}.unm{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.lib-head{display:flex;align-items:center;justify-content:space-between;padding:10px}.lib-head .title{font-weight:700}small{color:var(--mut);font-weight:400}
+#lib-search{margin:0 10px 8px;width:calc(100% - 20px)}
+#lib-list{flex:1;overflow:auto;padding:0 6px 10px}
+.lib-item{border:1px solid transparent;border-radius:7px;cursor:grab}.lib-item:hover{background:var(--panel2)}.lib-item.on{border-color:var(--acc);background:var(--panel2)}
+.lib-item .grow{min-width:0}.lib-special{border-bottom:1px solid var(--line);margin-bottom:6px;padding-bottom:4px}
+/* centro */
+#center{display:flex;flex-direction:column;min-width:0;min-height:0}
+#scenebar{display:flex;align-items:center;gap:12px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.chk{display:flex;align-items:center;gap:5px;color:var(--mut)}
+.zoom{display:flex;align-items:center;gap:6px}.zoom input[type=range]{width:110px;padding:0}#zoom-label{width:38px;text-align:right}
+#scene{flex:1;overflow:auto;background:#0d0f14;position:relative;user-select:none;-webkit-user-select:none}
+#sizer{position:relative}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;background:linear-gradient(#0f1218,#0f1218);background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:40px 40px}
+#world.pix img{image-rendering:pixelated}
+.universe{position:absolute}
+.u-head{position:absolute;top:0;height:22px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:#cfd8ff;cursor:pointer;white-space:nowrap;text-shadow:0 1px 0 #000}
+.u-head.sel{color:#fff;text-decoration:underline;text-decoration-color:var(--acc)}.u-meta{color:var(--mut);font-weight:400;font-size:11px}
+.u-rename{width:200px;height:22px}
+.slot{position:absolute;background:linear-gradient(#232831,#14171e);border:1px solid #3a4152;cursor:pointer}
+.slot>*{pointer-events:none}.slot.k-empty{background:repeating-linear-gradient(45deg,#14171e 0 5px,#171b23 5px 10px);border-color:#272c38}
+.slot.k-random{background:linear-gradient(#3a3320,#1d1a10)}.rnd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ffd166;font-weight:800}
+.slot:hover{border-color:#7a8bb5}.slot.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);z-index:5}
+.slot.drop,.face.drop{outline:2px solid var(--ok);z-index:6}
+.slot.ghost{opacity:.8;z-index:9999}
+.slot img,.face img{position:absolute;max-width:none}
+.img-missing{position:absolute;border:1px dashed var(--warn);color:var(--warn);display:flex;align-items:center;justify-content:center;font-weight:700}
+.nm{position:absolute;white-space:nowrap;line-height:1.3;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;font-family:"Segoe UI",system-ui,sans-serif}
+.idx{position:absolute;right:1px;bottom:0;font-size:8px;color:#9aa4bd;background:rgba(0,0,0,.5);padding:0 2px}
+.face{position:absolute;background:rgba(40,46,62,.55);border:1px dashed #4a5370}.face.clip{overflow:hidden}
+.face-label{position:absolute;left:4px;top:2px;font-size:9px;color:#5c6683}
+.selbox{position:absolute;border:1px solid #ffd166;pointer-events:none;z-index:20;outline:1px dashed rgba(255,209,102,.4)}
+.selbox.editing{pointer-events:auto;cursor:move}
+.selbox-tag{position:absolute;left:0;bottom:100%;font-size:calc(10px*var(--inv,1));white-space:nowrap;background:#ffd166;color:#000;padding:0 3px;pointer-events:none}
+.handle{position:absolute;width:calc(9px*var(--inv,1));height:calc(9px*var(--inv,1));background:#ffd166;border:1px solid #000;margin:calc(-4.5px*var(--inv,1))}
+.h-nw{left:0;top:0;cursor:nwse-resize}.h-n{left:50%;top:0;cursor:ns-resize}.h-ne{left:100%;top:0;cursor:nesw-resize}.h-e{left:100%;top:50%;cursor:ew-resize}
+.h-se{left:100%;top:100%;cursor:nwse-resize}.h-s{left:50%;top:100%;cursor:ns-resize}.h-sw{left:0;top:100%;cursor:nesw-resize}.h-w{left:0;top:50%;cursor:ew-resize}
+/* modal, menu, toast */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:1000}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:440px;max-width:94vw;max-height:88vh;display:flex;flex-direction:column}
+.modal.wide{width:860px}.modal-h{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:700}
+.modal-b{padding:14px;overflow:auto}.modal-f{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.form label{display:flex;flex-direction:column;gap:2px;margin:8px 0}.form label span{color:var(--mut);font-size:11px}
+.ctx{position:fixed;z-index:2000;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.ctx button{display:block;width:100%;text-align:left;border:0;background:transparent}.ctx button:hover{background:var(--acc2)}.ctx .sep{height:1px;background:var(--line);margin:4px 0}
+#toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:8px;z-index:3000;max-width:420px}
+.toast{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--ok);padding:8px 12px;border-radius:6px;transition:opacity .5s}
+.toast.warn{border-left-color:var(--warn)}.toast.err{border-left-color:var(--bad)}.toast.out{opacity:0}
+.sprgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:50vh;overflow:auto}
+.sprcell{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:100px;justify-content:center;background:#0d0f14}.sprcell.on{border-color:var(--acc);background:#16233f}.sprcell canvas{image-rendering:pixelated}.sprcell span{font-size:10px;color:var(--mut)}
+.itable{width:100%;border-collapse:collapse}.itable th,.itable td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+.itable .ok{color:var(--ok)}.itable .warn{color:var(--warn)}.itable .bad{color:#ff9a9a}
+::-webkit-scrollbar{width:11px;height:11px}::-webkit-scrollbar-thumb{background:#2c3344;border-radius:6px}::-webkit-scrollbar-track{background:transparent}
+
+</style>
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">Ikemen Select Editor</div>
+  <div class="grp">
+    <button id="b-new">Novo</button>
+    <button id="b-open">Abrir JSON…</button>
+    <button id="b-save" class="primary">Guardar JSON</button>
+  </div>
+  <div class="grp">
+    <button id="b-import">Importar ▾</button>
+    <button id="b-export">Exportar ▾</button>
+  </div>
+  <div class="grp">
+    <button id="b-undo" title="Desfazer (Ctrl+Z)">↶</button>
+    <button id="b-redo" title="Refazer (Ctrl+Y)">↷</button>
+  </div>
+  <div class="grow"></div>
+  <span id="save-state"></span>
+  <button id="b-status">Estado de integração</button>
+</header>
+
+<main id="main">
+  <aside id="props">
+    <nav id="tabs"></nav>
+    <div id="props-body"></div>
+  </aside>
+
+  <section id="center">
+    <div id="scenebar">
+      <div class="seg">
+        <button id="t-move" title="V — arrastar um slot para outro troca os conteúdos">Reordenar</button>
+        <button id="t-edit" title="E — arrastar/redimensionar o elemento ativo">Editar elemento</button>
+      </div>
+      <div class="seg" title="Elemento ativo (teclas 1–4)">
+        <button data-target="cell">Célula</button>
+        <button data-target="image">Imagem</button>
+        <button data-target="name">Nome</button>
+        <button data-target="sprite">Sprite</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="o-pix" checked> Pixel nítido</label>
+      <label class="chk"><input type="checkbox" id="o-idx"> Nº dos slots</label>
+      <div class="grow"></div>
+      <div class="zoom">
+        <button id="zoom-out">−</button>
+        <input type="range" id="zoom-range" min="25" max="400" value="100">
+        <button id="zoom-in">+</button>
+        <span id="zoom-label">100%</span>
+        <button id="zoom-100">100%</button>
+        <button id="zoom-fit">Ajustar</button>
+      </div>
+    </div>
+    <div id="scene"><div id="sizer"><div id="world"></div></div></div>
+  </section>
+
+  <aside id="library">
+    <div class="lib-head">
+      <span class="title">Biblioteca <small id="lib-count"></small></span>
+      <button id="lib-add" class="primary">+ Adicionar ▾</button>
+    </div>
+    <input id="lib-search" type="search" placeholder="Pesquisar por nome…">
+    <div id="lib-list"></div>
+  </aside>
+</main>
+
+<div id="toasts"></div>
+<input type="file" id="in-dir" webkitdirectory multiple hidden>
+<input type="file" id="in-files" multiple hidden accept=".def,.sff,.air,.act,.cns,.cmd,.snd,.png,.jpg,.jpeg,.webp">
+<input type="file" id="in-json" hidden accept=".json,.ikeselect.json,application/json">
+<input type="file" id="in-seldef" hidden accept=".def,text/plain">
+<input type="file" id="in-lua" hidden accept=".lua,text/plain">
+<input type="file" id="in-sysdef" hidden accept=".def,text/plain">
+<input type="file" id="in-img" hidden accept="image/png,image/jpeg,image/webp">
+
+<script>
+/* util.js — utilitários partilhados (sem dependências). Namespace global: IKE */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+  let _n = 0;
+
+  IKE.uid = (p) => (p || 'id') + '_' + Date.now().toString(36) + (++_n).toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  IKE.clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  IKE.clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
+  IKE.toNum = (v, d) => {
+    if (v === '' || v == null) return d;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : d;
+  };
+  IKE.r1 = (v) => Math.round(v * 10) / 10;
+  IKE.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  IKE.normPath = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/');
+  IKE.baseName = (p) => IKE.normPath(p).split('/').pop();
+  IKE.dirName = (p) => { const a = IKE.normPath(p).split('/'); a.pop(); return a.join('/'); };
+  IKE.stripExt = (p) => p.replace(/\.[^./\\]+$/, '');
+  IKE.safeFileName = (s) => String(s).replace(/[^\p{L}\p{N} ._-]/gu, '_');
+
+  IKE.decodeText = (buf) => {
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    let s = new TextDecoder('utf-8').decode(u8);
+    if (s.indexOf('�') >= 0) {
+      try { s = new TextDecoder('windows-1252').decode(u8); } catch (e) { /* mantém utf-8 */ }
+    }
+    return s.replace(/^﻿/, '');
+  };
+
+  /* Emissor de eventos mínimo */
+  IKE.bus = (function () {
+    const m = {};
+    return {
+      on(ev, fn) { (m[ev] = m[ev] || []).push(fn); },
+      emit(ev, a, b) { (m[ev] || []).slice().forEach((f) => { try { f(a, b); } catch (e) { console.error('[bus:' + ev + ']', e); } }); },
+    };
+  })();
+
+  IKE.download = (name, data, mime) => {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  };
+
+  IKE.dataUrlToBytes = (url) => {
+    const i = url.indexOf(',');
+    const bin = atob(url.slice(i + 1));
+    const u8 = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    return u8;
+  };
+
+  /* ZIP (modo "store", sem compressão) — suficiente para exportar o pacote */
+  IKE.Zip = (function () {
+    let T = null;
+    const crc = (u8) => {
+      if (!T) { T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; } }
+      let c = 0xffffffff;
+      for (let i = 0; i < u8.length; i++) c = T[(c ^ u8[i]) & 255] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const enc = new TextEncoder();
+    function build(files) {
+      const parts = [], central = [];
+      let off = 0;
+      for (const f of files) {
+        const name = enc.encode(f.name);
+        const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
+        const c = crc(data);
+        const lh = new DataView(new ArrayBuffer(30));
+        lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+        lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);
+        lh.setUint32(14, c, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+        lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+        parts.push(new Uint8Array(lh.buffer), name, data);
+        const ch = new DataView(new ArrayBuffer(46));
+        ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+        ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
+        ch.setUint32(16, c, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+        ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+        central.push(new Uint8Array(ch.buffer), name);
+        off += 30 + name.length + data.length;
+      }
+      let csize = 0; central.forEach((p) => (csize += p.length));
+      const end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+      end.setUint32(12, csize, true); end.setUint32(16, off, true);
+      return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+    }
+    return { build };
+  })();
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* sff.js — leitor de ficheiros de sprites do MUGEN / Ikemen (.sff)
+ *
+ * Suportado:
+ *   SFF v1 (MUGEN 1.0 / WinMUGEN): PCX 8 bits com RLE, paletas partilhadas e sprites ligados.
+ *   SFF v2 (MUGEN 1.1 / Ikemen): raw, RLE8, PNG24 e PNG32 (descodificados pelo browser).
+ * NÃO suportado (devolve erro claro; o utilizador escolhe a imagem manualmente):
+ *   SFF v2 RLE5, LZ5 e PNG8 indexado com paleta do SFF.
+ */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+
+  function pcxDecode(u8, start, end) {
+    const xmin = u8[start + 4] | (u8[start + 5] << 8), ymin = u8[start + 6] | (u8[start + 7] << 8);
+    const xmax = u8[start + 8] | (u8[start + 9] << 8), ymax = u8[start + 10] | (u8[start + 11] << 8);
+    const w = xmax - xmin + 1, h = ymax - ymin + 1;
+    const bpp = u8[start + 3], planes = u8[start + 65];
+    const bpl = u8[start + 66] | (u8[start + 67] << 8);
+    if (bpp !== 8 || planes !== 1) throw new Error('PCX não suportado (bpp=' + bpp + ', planos=' + planes + ')');
+    if (w <= 0 || h <= 0 || w > 8192 || h > 8192) throw new Error('PCX com dimensões inválidas');
+    let dataEnd = end;
+    let pal = null;
+    if (end - start >= 128 + 769 && u8[end - 769] === 0x0c) {
+      pal = u8.slice(end - 768, end);
+      dataEnd = end - 769;
+    }
+    const total = bpl * h;
+    const raw = new Uint8Array(total);
+    let i = start + 128, o = 0;
+    while (o < total && i < dataEnd) {
+      const b = u8[i++];
+      if ((b & 0xc0) === 0xc0) {
+        const n = b & 0x3f, c = u8[i++];
+        for (let k = 0; k < n && o < total; k++) raw[o++] = c;
+      } else raw[o++] = b;
+    }
+    const idx = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) idx.set(raw.subarray(y * bpl, y * bpl + w), y * w);
+    return { w, h, idx, pal };
+  }
+
+  function rle8Decode(u8, start, end, w, h) {
+    const out = new Uint8Array(w * h);
+    let i = start + 4, o = 0; // os 4 primeiros bytes guardam o tamanho descomprimido
+    while (i < end && o < out.length) {
+      let b = u8[i++], n = 1;
+      if ((b & 0xc0) === 0x40) { n = b & 0x3f; b = u8[i++]; }
+      while (n-- > 0 && o < out.length) out[o++] = b;
+    }
+    return out;
+  }
+
+  function parseV1(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    const numImages = dv.getUint32(20, true);
+    let off = dv.getUint32(24, true);
+    const sprites = [];
+    let lastPal = null;
+    for (let n = 0; n < numImages && off > 0 && off + 32 <= u8.length; n++) {
+      const next = dv.getUint32(off, true), len = dv.getUint32(off + 4, true);
+      const s = {
+        index_in_file: n,
+        axisX: dv.getInt16(off + 8, true), axisY: dv.getInt16(off + 10, true),
+        group: dv.getUint16(off + 12, true), index: dv.getUint16(off + 14, true),
+        linked: dv.getUint16(off + 16, true), samePal: u8[off + 18] === 1,
+        dataStart: off + 32, dataEnd: len > 0 ? off + 32 + len : off + 32,
+        isLink: len === 0, _pal: null,
+      };
+      // paleta: replica a lógica do MUGEN (paleta própria, ou a do sprite anterior)
+      if (!s.isLink) {
+        let own = null;
+        const e = s.dataEnd;
+        if (e - s.dataStart >= 128 + 769 && u8[e - 769] === 0x0c) own = u8.slice(e - 768, e);
+        if (s.samePal && lastPal) s._pal = lastPal;
+        else if (own) { s._pal = own; lastPal = own; }
+        else s._pal = lastPal;
+      }
+      sprites.push(s);
+      if (!next) break;
+      off = next;
+    }
+    const dec = (s) => {
+      let src = s, guard = 0;
+      while (src.isLink && guard++ < 64) src = sprites[src.linked] || src;
+      if (src.isLink) throw new Error('sprite ligado inválido');
+      const p = pcxDecode(u8, src.dataStart, src.dataEnd);
+      return { w: p.w, h: p.h, idx: p.idx, pal: src._pal || p.pal || s._pal };
+    };
+    return {
+      version: 1, sprites,
+      async render(s, palOverride) {
+        const d = dec(s);
+        return toRGBA(d.w, d.h, d.idx, palOverride || d.pal, 3, s);
+      },
+    };
+  }
+
+  function parseV2(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    const spriteOff = dv.getUint32(36, true), nSpr = dv.getUint32(40, true);
+    const palOff = dv.getUint32(44, true), nPal = dv.getUint32(48, true);
+    const lofs = dv.getUint32(52, true), tofs = dv.getUint32(60, true);
+    const pals = [];
+    for (let i = 0; i < nPal; i++) {
+      const o = palOff + i * 16;
+      pals.push({ group: dv.getUint16(o, true), item: dv.getUint16(o + 2, true), n: dv.getUint16(o + 4, true), linked: dv.getUint16(o + 6, true), ofs: dv.getUint32(o + 8, true), len: dv.getUint32(o + 12, true) });
+    }
+    const getPal = (idx) => {
+      let p = pals[idx], guard = 0;
+      while (p && p.len === 0 && guard++ < 16) p = pals[p.linked];
+      if (!p || !p.len) return null;
+      const out = new Uint8Array(768);
+      const base = lofs + p.ofs;
+      for (let k = 0; k < Math.min(256, p.n); k++) { out[k * 3] = u8[base + k * 4]; out[k * 3 + 1] = u8[base + k * 4 + 1]; out[k * 3 + 2] = u8[base + k * 4 + 2]; }
+      return out;
+    };
+    const sprites = [];
+    for (let i = 0; i < nSpr; i++) {
+      const o = spriteOff + i * 28;
+      sprites.push({
+        index_in_file: i,
+        group: dv.getUint16(o, true), index: dv.getUint16(o + 2, true), w: dv.getUint16(o + 4, true), h: dv.getUint16(o + 6, true),
+        axisX: dv.getInt16(o + 8, true), axisY: dv.getInt16(o + 10, true), linked: dv.getUint16(o + 12, true),
+        fmt: u8[o + 14], depth: u8[o + 15], dOfs: dv.getUint32(o + 16, true), dLen: dv.getUint32(o + 20, true),
+        palIdx: dv.getUint16(o + 24, true), flags: dv.getUint16(o + 26, true),
+      });
+    }
+    return {
+      version: 2, sprites,
+      async render(s, palOverride) {
+        let src = s, guard = 0;
+        while (src.dLen === 0 && guard++ < 64) src = sprites[src.linked] || src;
+        const base = (src.flags & 1 ? tofs : lofs) + src.dOfs, end = base + src.dLen;
+        const fmt = src.fmt;
+        if (fmt === 11 || fmt === 12) {
+          const bmp = await createImageBitmap(new Blob([u8.subarray(base, end)], { type: 'image/png' }));
+          const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+          const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0);
+          return { w: bmp.width, h: bmp.height, rgba: ctx.getImageData(0, 0, bmp.width, bmp.height).data, axisX: s.axisX, axisY: s.axisY };
+        }
+        let idx;
+        if (fmt === 0) idx = u8.slice(base, base + src.w * src.h);
+        else if (fmt === 2) idx = rle8Decode(u8, base, end, src.w, src.h);
+        else throw new Error('SFF v2: formato de compressão não suportado (' + ({ 3: 'RLE5', 4: 'LZ5', 10: 'PNG8 indexado' }[fmt] || fmt) + '). Escolhe a imagem manualmente.');
+        return toRGBA(src.w, src.h, idx, palOverride || getPal(s.palIdx), 4, s);
+      },
+    };
+  }
+
+  function toRGBA(w, h, idx, pal, _v, s) {
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < idx.length; i++) {
+      const c = idx[i];
+      if (c === 0) continue; // índice 0 = transparente
+      const o = i * 4;
+      if (pal) { rgba[o] = pal[c * 3]; rgba[o + 1] = pal[c * 3 + 1]; rgba[o + 2] = pal[c * 3 + 2]; }
+      else { rgba[o] = rgba[o + 1] = rgba[o + 2] = c; }
+      rgba[o + 3] = 255;
+    }
+    return { w, h, rgba, axisX: s.axisX, axisY: s.axisY };
+  }
+
+  /* Lê a paleta de um ficheiro .act (256 cores RGB; o MUGEN guarda-as por ordem inversa) */
+  function parseAct(buf) {
+    const u8 = new Uint8Array(buf);
+    if (u8.length < 768) return null;
+    const pal = new Uint8Array(768);
+    for (let i = 0; i < 256; i++) { const j = 255 - i; pal[i * 3] = u8[j * 3]; pal[i * 3 + 1] = u8[j * 3 + 1]; pal[i * 3 + 2] = u8[j * 3 + 2]; }
+    return pal;
+  }
+
+  IKE.SFF = {
+    parse(buf) {
+      const u8 = new Uint8Array(buf);
+      const sig = String.fromCharCode.apply(null, u8.subarray(0, 11));
+      if (sig !== 'ElecbyteSpr') throw new Error('Não é um ficheiro SFF válido');
+      const major = u8[15]; // byte mais significativo da versão
+      const p = major >= 2 ? parseV2(buf) : parseV1(buf);
+      p.find = (group, index) => p.sprites.find((s) => s.group === group && s.index === index) || null;
+      p.groups = () => Array.from(new Set(p.sprites.map((s) => s.group))).sort((a, b) => a - b);
+      return p;
+    },
+    parseAct,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* mugenchar.js — análise de personagens MUGEN/Ikemen: .def, .air, .sff -> entradas da biblioteca.
+ *
+ * Nada aqui assume nomes de ficheiros ou pastas fixos: o .def é identificado pelo conteúdo ([Files] com sprite=),
+ * o .sff é resolvido pelo caminho indicado no .def (com fallback para qualquer .sff da pasta) e os retratos
+ * são procurados por grupo/índice (9000,0 pequeno; 9000,1 grande; sprite de pé = 1.º frame da Action 0 do .air).
+ * O que não for encontrado fica vazio e pode ser escolhido manualmente.
+ */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+
+  /* ---------- INI genérico (def de personagem, system.def) ---------- */
+  function stripComment(v) {
+    let q = false, out = '';
+    for (let i = 0; i < v.length; i++) { const c = v[i]; if (c === '"') q = !q; if (c === ';' && !q) break; out += c; }
+    return out.trim();
+  }
+  function parseIni(text) {
+    const sections = [];
+    let cur = { name: '', entries: [] };
+    sections.push(cur);
+    text.split(/\r?\n/).forEach((raw) => {
+      const l = raw.trim();
+      if (!l || l[0] === ';') return;
+      const m = /^\[([^\]]*)\]/.exec(l);
+      if (m) { cur = { name: m[1].trim(), entries: [] }; sections.push(cur); return; }
+      const eq = l.indexOf('=');
+      if (eq < 0) return;
+      let v = stripComment(l.slice(eq + 1));
+      if (v.length >= 2 && v[0] === '"' && v[v.length - 1] === '"') v = v.slice(1, -1);
+      cur.entries.push({ key: l.slice(0, eq).trim().toLowerCase(), value: v });
+    });
+    return {
+      sections,
+      get(sec, key) {
+        const s = sections.find((x) => x.name.toLowerCase() === sec.toLowerCase());
+        if (!s) return undefined;
+        const e = s.entries.find((x) => x.key === key.toLowerCase());
+        return e ? e.value : undefined;
+      },
+    };
+  }
+  IKE.Ini = { parse: parseIni };
+
+  /* 1.º elemento de [Begin Action <n>] no .air -> { group, index } */
+  function airFirstSprite(text, action) {
+    const lines = text.split(/\r?\n/);
+    let on = false;
+    for (const raw of lines) {
+      const l = raw.replace(/;.*$/, '').trim();
+      const m = /^\[\s*begin\s+action\s+(-?\d+)\s*\]/i.exec(l);
+      if (m) { on = parseInt(m[1], 10) === action; continue; }
+      if (!on || !l) continue;
+      if (/^(clsn|loopstart|interpolate)/i.test(l)) continue;
+      const e = /^(-?\d+)\s*,\s*(-?\d+)\s*,/.exec(l);
+      if (e) return { group: +e[1], index: +e[2] };
+    }
+    return null;
+  }
+
+  async function spriteToAsset(sff, group, index, nameHint) {
+    const s = sff.find(group, index);
+    if (!s) return null;
+    const r = await sff.render(s);
+    const c = document.createElement('canvas');
+    c.width = r.w; c.height = r.h;
+    const ctx = c.getContext('2d');
+    ctx.putImageData(new ImageData(r.rgba, r.w, r.h), 0, 0);
+    return { name: (nameHint || 'sprite') + '_' + group + '_' + index + '.png', mime: 'image/png', dataUrl: c.toDataURL('image/png'), w: r.w, h: r.h, sff: { group, index } };
+  }
+  IKE.Mugen = { spriteToAsset, airFirstSprite };
+
+  const IMG_RE = /\.(png|jpe?g|webp)$/i;
+
+  /* Lê um ficheiro de imagem do utilizador para um asset */
+  IKE.Mugen.fileToAsset = (file) => new Promise((resolve, reject) => {
+    if (!IMG_RE.test(file.name) && !/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Formato não suportado (usa PNG, JPG, JPEG ou WebP): ' + file.name));
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error('Erro a ler ' + file.name));
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => resolve({ name: file.name, mime: file.type || 'image/png', dataUrl: fr.result, w: img.naturalWidth, h: img.naturalHeight });
+      img.onerror = () => reject(new Error('Imagem inválida: ' + file.name));
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+
+  /* Importa uma lista de ficheiros (pasta inteira com webkitdirectory, ou ficheiros soltos).
+   * Devolve { chars: [{entry, runtime}], skipped: [...] } — não toca no projeto. */
+  IKE.Mugen.analyze = async function (fileList, onProgress) {
+    const items = Array.from(fileList).map((f) => ({ file: f, path: IKE.normPath(f.webkitRelativePath || f.name) }));
+    const lower = (s) => s.toLowerCase();
+    const defs = items.filter((it) => /\.def$/i.test(it.path) && it.file.size < 400000);
+    const chars = [], skipped = [], usedSff = new Set();
+
+    for (const d of defs) {
+      let ini;
+      try { ini = parseIni(IKE.decodeText(await d.file.arrayBuffer())); } catch (e) { continue; }
+      const spr = ini.get('files', 'sprite');
+      if (!spr || ini.get('files', 'cns') === undefined) continue; // não é definição de personagem
+      const dir = IKE.dirName(d.path);
+      const inDir = (it) => (dir === '' ? true : lower(it.path).startsWith(lower(dir) + '/'));
+      const mine = items.filter(inDir);
+      const find = (rel) => { const want = lower(IKE.normPath((dir ? dir + '/' : '') + rel)); return mine.find((it) => lower(it.path) === want) || mine.find((it) => lower(IKE.baseName(it.path)) === lower(IKE.baseName(rel))); };
+      const sffIt = find(spr) || mine.find((it) => /\.sff$/i.test(it.path));
+      const airIt = ini.get('files', 'anim') ? find(ini.get('files', 'anim')) : null;
+      const actIt = mine.find((it) => /\.act$/i.test(it.path));
+      const folder = dir ? IKE.baseName(dir) : '';
+      const defBase = IKE.stripExt(IKE.baseName(d.path));
+      const ref = !folder ? defBase : lower(folder) === lower(defBase) ? folder : folder + '/' + IKE.baseName(d.path);
+      const disp = ini.get('info', 'displayname') || ini.get('info', 'name') || defBase;
+      const entry = { ref, name: ini.get('info', 'name') || defBase, displayName: disp, folder, defFile: IKE.baseName(d.path), sffFile: sffIt ? IKE.baseName(sffIt.path) : '', hasFiles: !!sffIt, missing: false, assets: { small: null, big: null, stand: null }, extraAssets: [] };
+      const newAssets = {};
+      const warn = [];
+      if (sffIt) {
+        usedSff.add(sffIt.path);
+        try {
+          const sff = IKE.SFF.parse(await sffIt.file.arrayBuffer());
+          let air = null;
+          if (airIt) { try { air = airFirstSprite(IKE.decodeText(await airIt.file.arrayBuffer()), 0); } catch (e) { /* ignora */ } }
+          const want = { small: [9000, 0], big: [9000, 1], stand: air ? [air.group, air.index] : [0, 0] };
+          for (const k of Object.keys(want)) {
+            try {
+              const a = await spriteToAsset(sff, want[k][0], want[k][1], IKE.stripExt(IKE.baseName(sffIt.path)));
+              if (a) { const id = IKE.uid('a'); newAssets[id] = a; entry.assets[k] = id; }
+              else warn.push('sprite ' + want[k].join(',') + ' (' + k + ') não existe');
+            } catch (e) { warn.push(k + ': ' + e.message); }
+          }
+        } catch (e) { warn.push('SFF: ' + e.message); }
+      } else warn.push('nenhum .sff encontrado');
+      const images = {};
+      mine.filter((it) => IMG_RE.test(it.path)).slice(0, 60).forEach((it) => { images[it.path] = it.file; });
+      chars.push({ entry, newAssets, warn, runtime: { sffFile: sffIt ? sffIt.file : null, actFile: actIt ? actIt.file : null, images } });
+      if (onProgress) onProgress(chars.length, defs.length);
+    }
+
+    // .sff soltos sem .def -> entrada básica
+    if (!chars.length) {
+      for (const it of items.filter((x) => /\.sff$/i.test(x.path) && !usedSff.has(x.path))) {
+        const base = IKE.stripExt(IKE.baseName(it.path));
+        const entry = { ref: base, name: base, displayName: base, folder: '', defFile: '', sffFile: IKE.baseName(it.path), hasFiles: true, missing: false, assets: { small: null, big: null, stand: null }, extraAssets: [] };
+        const newAssets = {}, warn = [];
+        try {
+          const sff = IKE.SFF.parse(await it.file.arrayBuffer());
+          for (const [k, gi] of [['small', [9000, 0]], ['big', [9000, 1]], ['stand', [0, 0]]]) {
+            const a = await spriteToAsset(sff, gi[0], gi[1], base);
+            if (a) { const id = IKE.uid('a'); newAssets[id] = a; entry.assets[k] = id; }
+          }
+        } catch (e) { warn.push('SFF: ' + e.message); }
+        chars.push({ entry, newAssets, warn, runtime: { sffFile: it.file, images: {} } });
+      }
+    }
+    if (!chars.length) {
+      const imgs = items.filter((it) => IMG_RE.test(it.path));
+      skipped.push(imgs.length ? 'Só foram encontradas imagens soltas; usa "Adicionar manualmente" para criar um personagem com elas.' : 'Nenhum personagem MUGEN encontrado (procurei um .def com [Files] sprite= e cns=).');
+    }
+    return { chars, skipped };
+  };
+
+  /* lê o índice de sprites de um SFF guardado em memória (para o navegador de sprites) */
+  IKE.Mugen.openSff = async (charId) => {
+    const rt = IKE.runtime.charFiles[charId];
+    if (!rt || !rt.sffFile) throw new Error('O .sff deste personagem não está carregado nesta sessão. Reimporta a pasta do personagem.');
+    return IKE.SFF.parse(await rt.sffFile.arrayBuffer());
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* selectdef.js — leitura e escrita de select.def (Ikemen GO / MUGEN) preservando tudo o que não é editado.
+ *
+ * Estratégia: o ficheiro original é guardado linha a linha. Ao exportar, só a PARTE DAS ENTRADAS da secção
+ * [Characters] é regenerada; cabeçalho, outras secções ([ExtraStages], [Options], …), comentários fora das entradas
+ * e o estilo de fim de linha são mantidos tal como estavam.
+ *
+ * Marcadores próprios (comentários, ignorados pelo motor) que permitem reconstruir os universos:
+ *   ;@ike-grid columns=N
+ *   ;@universe name="Universo 1" cols=N rows=R rowlens=7,7,9,...
+ */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+
+  const isComment = (l) => /^\s*;/.test(l);
+  const isBlank = (l) => /^\s*$/.test(l);
+
+  function parseEntryLine(line) {
+    let body = line, comment = '';
+    const sc = body.indexOf(';');
+    if (sc >= 0) { comment = body.slice(sc + 1).trim(); body = body.slice(0, sc); }
+    body = body.trim();
+    const ci = body.indexOf(',');
+    const ref = (ci >= 0 ? body.slice(0, ci) : body).trim();
+    const rest = ci >= 0 ? body.slice(ci + 1).trim() : '';
+    const low = ref.toLowerCase();
+    const type = low === 'randomselect' ? 'random' : low === 'empty' ? 'empty' : 'char';
+    return { type, ref, rest, comment, raw: line };
+  }
+
+  function parse(text) {
+    const nl = /\r\n/.test(text) ? '\r\n' : '\n';
+    const lines = text.split(/\r?\n/);
+    if (lines.length && lines[lines.length - 1] === '') lines.pop();
+    let sec = '', first = -1, last = -1;
+    const entries = [];
+    let pre = [];
+    let universes = null, gridCols = null, curU = null;
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      const m = /^\s*\[([^\]]+)\]/.exec(l);
+      if (m) { sec = m[1].trim().toLowerCase(); if (sec === 'characters') { first = i + 1; last = i + 1; } continue; }
+      if (sec !== 'characters') continue;
+      const mk = /^\s*;@(ike-grid|universe)\s*(.*)$/.exec(l);
+      if (mk) {
+        const kv = {};
+        mk[2].replace(/(\w+)=("([^"]*)"|[^\s]+)/g, (_, k, v, q) => { kv[k] = q != null ? q : v; return ''; });
+        if (mk[1] === 'ike-grid') gridCols = parseInt(kv.columns, 10) || null;
+        else {
+          universes = universes || [];
+          curU = { name: kv.name || 'Universo ' + (universes.length + 1), cols: parseInt(kv.cols, 10) || 0, rows: parseInt(kv.rows, 10) || 0, rowlens: (kv.rowlens || '').split(',').map((x) => parseInt(x, 10)).filter((n) => n > 0), start: entries.length };
+          universes.push(curU);
+        }
+        last = i + 1; pre = []; continue;
+      }
+      if (isBlank(l) || isComment(l)) { pre.push(l); last = i + 1; continue; }
+      const e = parseEntryLine(l);
+      e.pre = pre; pre = [];
+      entries.push(e);
+      last = i + 1;
+    }
+    // linhas finais da secção (comentários após a última entrada) ficam preservadas em "post"
+    return { nl, lines, firstLine: first, lastLine: last, entries, post: pre, universes, gridCols, hasCharacters: first >= 0 };
+  }
+
+  const fmtEntry = (e) => {
+    if (e.raw && e.rawRef === e.ref) { const p = parseEntryLine(e.raw); if (p.rest === e.rest && p.comment === e.comment) return e.raw; }
+    return e.ref + (e.rest ? ', ' + e.rest : '') + (e.comment ? ' ;' + e.comment : '');
+  };
+
+  /* Constrói o texto do select.def a partir do projeto (e do original guardado, se existir) */
+  function build(project, originalText) {
+    const P = project;
+    const orig = originalText ? parse(originalText) : null;
+    const nl = orig ? orig.nl : '\r\n';
+    const unis = P.universes;
+    const gridCols = Math.max(1, ...unis.map((u) => IKE.q.cols(u)));
+    const out = [];
+    out.push(';@ike-grid columns=' + gridCols);
+    unis.forEach((u) => {
+      const rowlens = u.rows.map((r) => r.slots.length);
+      out.push(';@universe name="' + u.name.replace(/"/g, "'") + '" cols=' + IKE.q.cols(u) + ' rows=' + u.rows.length + ' rowlens=' + rowlens.join(','));
+      u.rows.forEach((r) => {
+        for (let c = 0; c < gridCols; c++) {
+          const s = r.slots[c];
+          if (!s) { out.push('empty'); continue; }
+          (s.entry.pre || []).forEach((p) => out.push(p));
+          if (s.kind === 'random') out.push('randomselect');
+          else if (s.kind === 'char') {
+            const ch = IKE.q.char(s.charId);
+            if (!ch) { out.push('empty'); continue; }
+            const e = { ref: ch.ref, rest: s.entry.rest || '', comment: s.entry.comment || '', raw: s.entry.raw, rawRef: s.entry.rawRef };
+            out.push(fmtEntry(e));
+          } else out.push('empty');
+        }
+      });
+    });
+    if (!orig || !orig.hasCharacters) {
+      const head = orig ? orig.lines.slice() : [';select.def gerado pelo Ikemen Select Editor', ';Ver README: o motor lê uma grelha única (columns x rows do system.def).'];
+      if (orig) { head.push('', '[Characters]'); out.forEach((l) => head.push(l)); }
+      else { head.push('', '[Characters]'); out.forEach((l) => head.push(l)); head.push('', '[ExtraStages]', '', '[Options]'); }
+      return head.join(nl) + nl;
+    }
+    const lines = orig.lines.slice(0, orig.firstLine).concat(out, orig.post, orig.lines.slice(orig.lastLine));
+    return lines.join(nl) + nl;
+  }
+
+  IKE.SelectDef = { parse, build, parseEntryLine };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* lualayout.js — leitor/escritor de tabelas Lua literais (para select_layout.lua).
+ *
+ * Suporta: return { ... } com números, strings, booleanos, nil, tabelas aninhadas, chaves `nome =` e `["nome"] =`,
+ *          itens posicionais, comentários -- e --[[ ]], separadores , e ;
+ * NÃO suporta: funções, variáveis, expressões, concatenação, `local`, require, etc. (dá erro com número de linha;
+ *              nunca descarta silenciosamente código que não percebe).
+ * Os comentários do cabeçalho (antes do `return`) são preservados; comentários dentro das tabelas não.
+ *
+ * Representação (serializável em JSON): tabela = { t:'table', items:[{ k: null|string|number, v: valor }] }; nil = null.
+ */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+
+  const KEYWORDS = new Set(['and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function', 'goto', 'if', 'in', 'local', 'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while']);
+
+  function tokenize(src) {
+    const toks = [];
+    let i = 0, line = 1;
+    const err = (m) => { throw new Error('Lua (linha ' + line + '): ' + m); };
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\n') { line++; i++; continue; }
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === '-' && src[i + 1] === '-') {
+        const m = /^--\[(=*)\[/.exec(src.slice(i, i + 40));
+        let end, text;
+        if (m) {
+          const close = ']' + m[1] + ']';
+          const e = src.indexOf(close, i + m[0].length);
+          if (e < 0) err('comentário longo sem fecho');
+          end = e + close.length; text = src.slice(i, end);
+        } else { end = src.indexOf('\n', i); if (end < 0) end = src.length; text = src.slice(i, end); }
+        toks.push({ type: 'comment', text, line });
+        line += (text.match(/\n/g) || []).length; i = end; continue;
+      }
+      if (c === '"' || c === "'") {
+        let j = i + 1, s = '';
+        while (j < src.length && src[j] !== c) {
+          if (src[j] === '\n') err('string sem fecho');
+          if (src[j] === '\\') {
+            const n = src[j + 1];
+            const map = { n: '\n', t: '\t', r: '\r', '\\': '\\', '"': '"', "'": "'", a: '\x07', b: '\b', f: '\f', v: '\v', 0: '\0' };
+            if (n === 'x') { s += String.fromCharCode(parseInt(src.substr(j + 2, 2), 16)); j += 4; continue; }
+            if (/\d/.test(n) && n !== '0') { const d = /^\d{1,3}/.exec(src.slice(j + 1))[0]; s += String.fromCharCode(parseInt(d, 10)); j += 1 + d.length; continue; }
+            s += n in map ? map[n] : n; j += 2; continue;
+          }
+          s += src[j++];
+        }
+        if (src[j] !== c) err('string sem fecho');
+        toks.push({ type: 'string', value: s, line }); i = j + 1; continue;
+      }
+      if (c === '[' && /^\[=*\[/.test(src.slice(i, i + 40))) {
+        const m = /^\[(=*)\[/.exec(src.slice(i, i + 40));
+        const close = ']' + m[1] + ']';
+        const e = src.indexOf(close, i + m[0].length);
+        if (e < 0) err('string longa sem fecho');
+        let v = src.slice(i + m[0].length, e); if (v[0] === '\n') v = v.slice(1);
+        toks.push({ type: 'string', value: v, line });
+        line += (src.slice(i, e).match(/\n/g) || []).length; i = e + close.length; continue;
+      }
+      const num = /^(0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)/.exec(src.slice(i, i + 40));
+      if (num && (/\d/.test(c) || (c === '.' && /\d/.test(src[i + 1])))) { toks.push({ type: 'number', value: Number(num[0]), line }); i += num[0].length; continue; }
+      const id = /^[A-Za-z_][A-Za-z0-9_]*/.exec(src.slice(i, i + 80));
+      if (id) { toks.push({ type: 'name', value: id[0], line }); i += id[0].length; continue; }
+      if ('{}[]=,;-'.includes(c)) { toks.push({ type: 'p', value: c, line }); i++; continue; }
+      err('símbolo não suportado "' + c + '" (só são aceites tabelas literais)');
+    }
+    return toks;
+  }
+
+  function parse(src) {
+    const all = tokenize(src);
+    const header = [];
+    let p = 0;
+    while (p < all.length && all[p].type === 'comment') header.push(all[p++].text);
+    const toks = all.slice(p).filter((t) => t.type !== 'comment');
+    let k = 0;
+    const err = (m, t) => { throw new Error('Lua (linha ' + ((t || toks[k] || toks[toks.length - 1] || { line: 1 }).line) + '): ' + m); };
+    const peek = () => toks[k];
+    const isP = (v) => toks[k] && toks[k].type === 'p' && toks[k].value === v;
+    function expr() {
+      const t = toks[k];
+      if (!t) err('expressão em falta');
+      if (t.type === 'number') { k++; return t.value; }
+      if (t.type === 'string') { k++; return t.value; }
+      if (t.type === 'p' && t.value === '-') { k++; const n = toks[k]; if (!n || n.type !== 'number') err('esperado número após "-"'); k++; return -n.value; }
+      if (t.type === 'name') {
+        if (t.value === 'true') { k++; return true; }
+        if (t.value === 'false') { k++; return false; }
+        if (t.value === 'nil') { k++; return null; }
+        err('identificador "' + t.value + '" não suportado (variáveis/funções não são permitidas)');
+      }
+      if (isP('{')) return table();
+      err('expressão não suportada');
+    }
+    function table() {
+      k++; // {
+      const items = [];
+      while (!isP('}')) {
+        if (!peek()) err('tabela sem fecho');
+        let key = null;
+        if (isP('[')) { k++; key = expr(); if (!isP(']')) err('esperado "]"'); k++; if (!isP('=')) err('esperado "="'); k++; }
+        else if (peek().type === 'name' && toks[k + 1] && toks[k + 1].type === 'p' && toks[k + 1].value === '=' && !KEYWORDS.has(peek().value)) { key = peek().value; k += 2; }
+        items.push({ k: key, v: expr() });
+        if (isP(',') || isP(';')) k++;
+        else if (!isP('}')) err('esperado "," ou "}"');
+      }
+      k++; // }
+      return { t: 'table', items };
+    }
+    if (toks[k] && toks[k].type === 'name' && toks[k].value === 'return') k++;
+    if (!isP('{')) err('o ficheiro deve ser "return { ... }"');
+    const value = table();
+    if (isP(';')) k++;
+    if (k < toks.length) err('conteúdo inesperado após a tabela');
+    return { header: header.join('\n'), value };
+  }
+
+  const isIdent = (s) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(s) && !KEYWORDS.has(s);
+  const qstr = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t') + '"';
+  const isTbl = (v) => v && typeof v === 'object' && v.t === 'table';
+
+  function ser(v, ind) {
+    if (v === null || v === undefined) return 'nil';
+    if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Math.round(v * 10000) / 10000);
+    if (typeof v === 'boolean') return String(v);
+    if (typeof v === 'string') return qstr(v);
+    if (!isTbl(v)) throw new Error('valor Lua inválido');
+    if (!v.items.length) return '{}';
+    const simple = v.items.length <= 8 && v.items.every((it) => !isTbl(it.v) && (it.k == null || isIdent(String(it.k))) && (typeof it.v !== 'string' || it.v.length < 40));
+    const keyStr = (it) => (it.k == null ? '' : typeof it.k === 'number' ? '[' + it.k + '] = ' : isIdent(it.k) ? it.k + ' = ' : '[' + qstr(it.k) + '] = ');
+    if (simple) return '{ ' + v.items.map((it) => keyStr(it) + ser(it.v, ind)).join(', ') + ' }';
+    const pad = '  '.repeat(ind + 1);
+    return '{\n' + v.items.map((it) => pad + keyStr(it) + ser(it.v, ind + 1) + ',').join('\n') + '\n' + '  '.repeat(ind) + '}';
+  }
+
+  function serialize(value, header) {
+    const h = header && header.trim() ? header.replace(/\s+$/, '') + '\n' : '';
+    return h + 'return ' + ser(value, 0) + '\n';
+  }
+
+  const T = (items) => ({ t: 'table', items });
+  IKE.Lua = { parse, serialize, T, isTbl, get: (tbl, key) => { const it = tbl.items.find((i) => i.k === key); return it ? it.v : undefined; } };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* state.js — modelo de dados do projeto, consultas, histórico (desfazer/refazer) e geometria.
+ *
+ * Modelo (tudo serializável em JSON, exceto o runtime):
+ *   project = { format, version, meta, assets{}, library[], universes[], raw }
+ *   universe = { id, name, cellW, cellH, spacingX, spacingY, offsetX, face{}, rows:[{id, slots:[slot]}], extra? }
+ *   slot = { id, kind:'char'|'random'|'empty', charId, entry{}, cell{}, image{}, name{}, sprite{}, extra? }
+ *
+ * Regra de ouro: cada elemento (célula, imagem, nome, sprite) tem as suas próprias propriedades.
+ * Valor null = "automático" (calculado a partir da grelha / do tamanho natural da imagem).
+ */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+
+  const LABEL_H = 26; // altura da barra com o nome do universo
+
+  /* ---------- fábricas ---------- */
+  const D = (IKE.defaults = {
+    cell: () => ({ dx: 0, dy: 0, w: null, h: null, scale: 100, pad: 0, alignH: 'center', alignV: 'middle' }),
+    image: () => ({ visible: true, src: { type: 'auto' }, dx: 0, dy: 0, w: null, h: null, scale: 100, fit: 'contain' }),
+    name: () => ({ visible: true, text: null, where: 'face', x: null, y: null, size: null, align: 'left', color: '#ffffff', bold: true }),
+    sprite: () => ({ visible: true, src: { type: 'auto' }, x: null, y: null, w: null, h: null, scale: 100, flip: false }),
+    entry: () => ({ rest: '', comment: '', pre: [], raw: null, rawRef: null }),
+    slot: () => ({ id: IKE.uid('s'), kind: 'empty', charId: null, entry: D.entry(), cell: D.cell(), image: D.image(), name: D.name(), sprite: D.sprite() }),
+    face: () => ({ show: true, x: null, y: null, w: 220, h: null, clip: true }),
+    universe: (name, cols, rows) => {
+      const u = { id: IKE.uid('u'), name: name || 'Universo', cellW: 40, cellH: 40, spacingX: 2, spacingY: 2, offsetX: 0, face: D.face(), rows: [] };
+      for (let r = 0; r < (rows == null ? 5 : rows); r++) u.rows.push(D.row(cols == null ? 7 : cols));
+      return u;
+    },
+    row: (cols) => { const r = { id: IKE.uid('r'), slots: [] }; for (let c = 0; c < cols; c++) r.slots.push(D.slot()); return r; },
+    library: (o) => Object.assign({ id: IKE.uid('c'), ref: '', name: '', displayName: '', folder: '', defFile: '', sffFile: '', hasFiles: false, missing: false, assets: { small: null, big: null, stand: null }, extraAssets: [] }, o || {}),
+  });
+
+  IKE.newProject = function () {
+    const p = {
+      format: 'ikemen-select-editor', version: 1,
+      meta: { name: 'Projeto sem nome', localcoordW: 1280, localcoordH: 720, universeGap: 24, originX: 24, originY: 16 },
+      assets: {}, library: [], universes: [],
+      raw: { selectDef: null, layoutLua: null, systemDef: null },
+    };
+    for (let i = 1; i <= 5; i++) p.universes.push(D.universe('Universo ' + i, 7, 5));
+    return p;
+  };
+
+  IKE.project = IKE.newProject();
+  IKE.runtime = { charFiles: {} }; // ficheiros em memória (não gravados): { charId: { sffFile, actFile, images:{nome:File} } }
+  IKE.ui = { tool: 'move', target: 'image', sel: null, selUniverse: null, tab: 'slot', zoom: 1, pixelated: true, showIndex: false, preview: {} };
+
+  /* ---------- consultas ---------- */
+  const Q = (IKE.q = {});
+  Q.universe = (uid) => IKE.project.universes.find((u) => u.id === uid) || null;
+  Q.cols = (u) => u.rows.reduce((m, r) => Math.max(m, r.slots.length), 0);
+  Q.findSlot = (uid, sid) => {
+    const u = Q.universe(uid);
+    if (!u) return null;
+    for (let ri = 0; ri < u.rows.length; ri++) {
+      const ci = u.rows[ri].slots.findIndex((s) => s.id === sid);
+      if (ci >= 0) return { u, ri, ci, slot: u.rows[ri].slots[ci], row: u.rows[ri] };
+    }
+    return null;
+  };
+  Q.selected = () => (IKE.ui.sel ? Q.findSlot(IKE.ui.sel.uid, IKE.ui.sel.sid) : null);
+  Q.char = (id) => IKE.project.library.find((c) => c.id === id) || null;
+  Q.charByRef = (ref) => IKE.project.library.find((c) => c.ref.toLowerCase() === String(ref).toLowerCase()) || null;
+  Q.flat = () => { const out = []; IKE.project.universes.forEach((u) => u.rows.forEach((r) => r.slots.forEach((s) => out.push(s)))); return out; };
+  Q.usage = (charId) => Q.flat().filter((s) => s.kind === 'char' && s.charId === charId).length;
+  Q.asset = (id) => (id ? IKE.project.assets[id] || null : null);
+  Q.slotIndex = (u, ri, ci) => { let n = 0; for (let r = 0; r < ri; r++) n += u.rows[r].slots.length; return n + ci + 1; };
+
+  /* assets efetivos de um slot (resolve "auto") */
+  Q.imageAsset = (slot) => {
+    const src = slot.image.src || { type: 'auto' };
+    if (src.type === 'asset') return Q.asset(src.assetId);
+    const ch = slot.kind === 'char' ? Q.char(slot.charId) : null;
+    if (!ch) return null;
+    return Q.asset(ch.assets.small) || Q.asset(ch.assets.big) || Q.asset(ch.assets.stand);
+  };
+  Q.spriteAsset = (slot) => {
+    const src = slot.sprite.src || { type: 'auto' };
+    if (src.type === 'asset') return Q.asset(src.assetId);
+    const ch = slot.kind === 'char' ? Q.char(slot.charId) : null;
+    if (!ch) return null;
+    return Q.asset(ch.assets.stand) || Q.asset(ch.assets.big) || Q.asset(ch.assets.small);
+  };
+  Q.displayName = (slot) => {
+    if (slot.name.text != null && slot.name.text !== '') return slot.name.text;
+    if (slot.kind === 'random') return 'Random';
+    const ch = slot.kind === 'char' ? Q.char(slot.charId) : null;
+    return ch ? ch.displayName || ch.name || ch.ref : '';
+  };
+
+  /* ---------- geometria (todas as coordenadas relativas à origem do universo) ---------- */
+  const G = (IKE.geom = { LABEL_H });
+
+  G.gridW = (u) => { const c = Q.cols(u); return c ? c * (u.cellW + u.spacingX) - u.spacingX : 0; };
+  G.gridH = (u) => (u.rows.length ? u.rows.length * (u.cellH + u.spacingY) - u.spacingY : 0);
+  G.gridPos = (u, ri, ci) => ({ x: u.offsetX + ci * (u.cellW + u.spacingX), y: LABEL_H + ri * (u.cellH + u.spacingY) });
+  G.height = (u) => LABEL_H + Math.max(G.gridH(u), u.face.show ? G.faceRect(u).y + G.faceRect(u).h - LABEL_H : 0);
+  G.faceRect = (u) => {
+    const f = u.face;
+    return { x: f.x != null ? f.x : u.offsetX + G.gridW(u) + 30, y: f.y != null ? f.y : LABEL_H, w: f.w != null ? f.w : 220, h: f.h != null ? f.h : Math.max(G.gridH(u), 120) };
+  };
+  G.cellRect = (u, ri, ci, s) => {
+    const p = G.gridPos(u, ri, ci), c = s.cell;
+    const bw = c.w != null ? c.w : u.cellW, bh = c.h != null ? c.h : u.cellH, k = c.scale / 100;
+    const w = bw * k, h = bh * k;
+    return { x: p.x + c.dx + (bw - w) / 2, y: p.y + c.dy + (bh - h) / 2, w, h };
+  };
+  /* inverso: dado o retângulo desejado, ajusta a célula (reinicia a escala para 100%) */
+  G.setCellRect = (u, ri, ci, s, R) => {
+    const p = G.gridPos(u, ri, ci);
+    s.cell.scale = 100; s.cell.w = Math.max(1, Math.round(R.w)); s.cell.h = Math.max(1, Math.round(R.h));
+    s.cell.dx = Math.round(R.x - p.x); s.cell.dy = Math.round(R.y - p.y);
+  };
+  G.inner = (cr, s) => { const p = s.cell.pad || 0; return { x: cr.x + p, y: cr.y + p, w: Math.max(1, cr.w - 2 * p), h: Math.max(1, cr.h - 2 * p) }; };
+
+  function imgBase(inner, im, nat, s) {
+    let w, h;
+    const nw = nat ? nat.w : inner.w, nh = nat ? nat.h : inner.h;
+    let aw, ah;
+    if (im.fit === 'stretch') { aw = inner.w; ah = inner.h; }
+    else if (im.fit === 'none') { aw = nw; ah = nh; }
+    else { const k = im.fit === 'cover' ? Math.max(inner.w / nw, inner.h / nh) : Math.min(inner.w / nw, inner.h / nh); aw = nw * k; ah = nh * k; }
+    w = (im.w != null ? im.w : aw) * (im.scale / 100);
+    h = (im.h != null ? im.h : ah) * (im.scale / 100);
+    const ax = s.cell.alignH, ay = s.cell.alignV;
+    const x = ax === 'left' ? inner.x : ax === 'right' ? inner.x + inner.w - w : inner.x + (inner.w - w) / 2;
+    const y = ay === 'top' ? inner.y : ay === 'bottom' ? inner.y + inner.h - h : inner.y + (inner.h - h) / 2;
+    return { x, y, w, h };
+  }
+  G.imageRect = (cr, s, asset) => {
+    const b = imgBase(G.inner(cr, s), s.image, asset ? { w: asset.w, h: asset.h } : null, s);
+    return { x: b.x + s.image.dx, y: b.y + s.image.dy, w: b.w, h: b.h };
+  };
+  /* inverso: fixa w/h explícitos e ajusta dx/dy para o retângulo ficar em R */
+  G.setImageRect = (cr, s, asset, R) => {
+    s.image.scale = 100; s.image.w = Math.max(1, Math.round(R.w)); s.image.h = Math.max(1, Math.round(R.h));
+    const b = imgBase(G.inner(cr, s), s.image, asset ? { w: asset.w, h: asset.h } : null, s);
+    s.image.dx = Math.round(R.x - b.x); s.image.dy = Math.round(R.y - b.y);
+  };
+
+  let _mc = null;
+  G.textWidth = (txt, size, bold) => {
+    try {
+      if (typeof document === 'undefined') throw 0;
+      _mc = _mc || document.createElement('canvas').getContext('2d');
+      _mc.font = (bold ? 'bold ' : '') + size + 'px "Segoe UI", system-ui, sans-serif';
+      return _mc.measureText(txt || ' ').width;
+    } catch (e) { return (txt || ' ').length * size * 0.55; }
+  };
+  /* nome: devolve o retângulo (relativo ao contentor: célula ou janela de face) */
+  G.nameBox = (s, cont) => {
+    const n = s.name, inSlot = n.where === 'slot';
+    const size = n.size != null ? n.size : inSlot ? 10 : 22;
+    const txt = IKE.q.displayName(s) || ' ';
+    const w = G.textWidth(txt, size, n.bold), h = Math.round(size * 1.3);
+    const ax = n.x != null ? n.x : inSlot ? 2 : 10;
+    const ay = n.y != null ? n.y : inSlot ? Math.max(0, cont.h - h - 1) : Math.max(0, cont.h - h - 10);
+    const x = n.align === 'center' ? ax - w / 2 : n.align === 'right' ? ax - w : ax;
+    return { x, y: ay, w, h, size, ax, ay };
+  };
+  G.spriteRect = (face, s, asset) => {
+    const sp = s.sprite;
+    const nw = asset ? asset.w : face.w, nh = asset ? asset.h : face.h;
+    const k = Math.min(face.w / nw, face.h / nh);
+    const w = (sp.w != null ? sp.w : nw * k) * (sp.scale / 100), h = (sp.h != null ? sp.h : nh * k) * (sp.scale / 100);
+    return { x: sp.x != null ? sp.x : (face.w - w) / 2, y: sp.y != null ? sp.y : (face.h - h) / 2, w, h };
+  };
+  G.setSpriteRect = (s, R) => {
+    s.sprite.scale = 100; s.sprite.w = Math.max(1, Math.round(R.w)); s.sprite.h = Math.max(1, Math.round(R.h));
+    s.sprite.x = Math.round(R.x); s.sprite.y = Math.round(R.y);
+  };
+
+  /* posição absoluta no "mundo" de cada universo (empilhados na vertical) */
+  G.layout = () => {
+    const P = IKE.project, out = {};
+    let y = P.meta.originY;
+    let maxR = 0;
+    P.universes.forEach((u) => {
+      const h = G.height(u);
+      out[u.id] = { x: P.meta.originX, y, w: Math.max(G.gridW(u) + u.offsetX, u.face.show ? G.faceRect(u).x + G.faceRect(u).w : 0), h };
+      maxR = Math.max(maxR, out[u.id].x + out[u.id].w);
+      y += h + P.meta.universeGap;
+    });
+    out._W = Math.max(P.meta.localcoordW, maxR + 80);
+    out._H = Math.max(P.meta.localcoordH, y + 120);
+    return out;
+  };
+
+  /* ---------- operações estruturais (nunca tocam noutros universos) ---------- */
+  const OP = (IKE.ops = {});
+  OP.clearContent = (s) => { s.kind = 'empty'; s.charId = null; s.entry = D.entry(); s.image = D.image(); s.name = D.name(); s.sprite = D.sprite(); };
+  OP.assignChar = (s, charId) => {
+    s.kind = 'char'; s.charId = charId; s.entry = D.entry(); s.image = D.image(); s.name = D.name(); s.sprite = D.sprite();
+  };
+  OP.setKind = (s, kind) => {
+    if (kind === 'char') { s.kind = 'char'; return; }
+    s.kind = kind; s.charId = null; s.entry = D.entry(); s.image = D.image(); s.name = D.name(); s.sprite = D.sprite();
+  };
+  const CONTENT = ['kind', 'charId', 'entry', 'image', 'name', 'sprite'];
+  /* troca o conteúdo de dois slots; a geometria da célula (cell) permanece na posição */
+  OP.swapContent = (a, b) => { CONTENT.forEach((k) => { const t = a[k]; a[k] = b[k]; b[k] = t; }); };
+  OP.isEmpty = (s) => s.kind === 'empty';
+
+  OP.setCols = (u, n) => {
+    n = Math.max(1, Math.floor(n));
+    const lost = [];
+    u.rows.forEach((r) => {
+      while (r.slots.length < n) r.slots.push(D.slot());
+      if (r.slots.length > n) r.slots.slice(n).forEach((s) => { if (!OP.isEmpty(s)) lost.push(s); });
+    });
+    return lost; // chamador decide se confirma
+  };
+  OP.applyCols = (u, n) => { n = Math.max(1, Math.floor(n)); u.rows.forEach((r) => { while (r.slots.length < n) r.slots.push(D.slot()); r.slots.length = Math.min(r.slots.length, n); }); };
+  OP.colsLoss = (u, n) => { let k = 0; u.rows.forEach((r) => r.slots.slice(n).forEach((s) => { if (!OP.isEmpty(s)) k++; })); return k; };
+  OP.rowsLoss = (u, n) => { let k = 0; u.rows.slice(n).forEach((r) => r.slots.forEach((s) => { if (!OP.isEmpty(s)) k++; })); return k; };
+  OP.applyRows = (u, n) => {
+    n = Math.max(1, Math.floor(n));
+    const cols = Math.max(1, Q.cols(u));
+    while (u.rows.length < n) u.rows.push(D.row(cols));
+    u.rows.length = Math.min(u.rows.length, n);
+  };
+  OP.moveUniverse = (uid, dir) => {
+    const a = IKE.project.universes, i = a.findIndex((u) => u.id === uid), j = i + dir;
+    if (i < 0 || j < 0 || j >= a.length) return false;
+    const t = a[i]; a[i] = a[j]; a[j] = t; return true;
+  };
+  OP.cloneUniverse = (u) => {
+    const c = IKE.clone(u);
+    c.id = IKE.uid('u'); c.name = u.name + ' (cópia)';
+    c.rows.forEach((r) => { r.id = IKE.uid('r'); r.slots.forEach((s) => { s.id = IKE.uid('s'); }); });
+    return c;
+  };
+
+  /* ---------- biblioteca ---------- */
+  IKE.lib = {
+    upsert(entry) {
+      const L = IKE.project.library;
+      const ex = L.find((c) => c.ref.toLowerCase() === entry.ref.toLowerCase());
+      if (ex) {
+        const keepId = ex.id;
+        Object.assign(ex, entry, { id: keepId, missing: false });
+        return ex;
+      }
+      const c = D.library(entry);
+      L.push(c);
+      return c;
+    },
+    remove(id, clearSlots) {
+      const P = IKE.project;
+      if (clearSlots) Q.flat().forEach((s) => { if (s.kind === 'char' && s.charId === id) OP.clearContent(s); });
+      P.library = P.library.filter((c) => c.id !== id);
+      delete IKE.runtime.charFiles[id];
+    },
+  };
+
+  /* ---------- assets ---------- */
+  IKE.addAsset = (a) => { const id = IKE.uid('a'); IKE.project.assets[id] = a; return id; };
+
+  /* ---------- histórico ---------- */
+  const H = (IKE.history = { stack: [], pos: -1, max: 80 });
+  const snap = () => JSON.stringify({ meta: IKE.project.meta, library: IKE.project.library, universes: IKE.project.universes, raw: IKE.project.raw });
+  H.reset = () => { H.stack = [{ label: 'Início', s: snap() }]; H.pos = 0; };
+  H.push = (label) => {
+    const s = snap();
+    if (H.stack[H.pos] && H.stack[H.pos].s === s) return;
+    H.stack.length = H.pos + 1;
+    H.stack.push({ label, s });
+    if (H.stack.length > H.max) H.stack.shift();
+    H.pos = H.stack.length - 1;
+  };
+  H.restore = () => {
+    const o = JSON.parse(H.stack[H.pos].s);
+    Object.assign(IKE.project, o);
+    const sel = IKE.ui.sel;
+    if (sel && !Q.findSlot(sel.uid, sel.sid)) IKE.ui.sel = null;
+    if (IKE.ui.selUniverse && !Q.universe(IKE.ui.selUniverse)) IKE.ui.selUniverse = null;
+  };
+  H.undo = () => { if (H.pos <= 0) return false; H.pos--; H.restore(); IKE.bus.emit('change'); return true; };
+  H.redo = () => { if (H.pos >= H.stack.length - 1) return false; H.pos++; H.restore(); IKE.bus.emit('change'); return true; };
+  H.canUndo = () => H.pos > 0;
+  H.canRedo = () => H.pos < H.stack.length - 1;
+
+  /* confirma uma alteração: grava no histórico e notifica a interface */
+  IKE.commit = (label) => { H.push(label || 'Alteração'); IKE.bus.emit('change'); IKE.bus.emit('history'); IKE.bus.emit('dirty'); };
+
+  /* confirma uma alteração SEM reconstruir os painéis (mantém o foco nos campos enquanto se escreve) */
+  IKE.commitQuiet = (label) => { H.push(label || 'Alteração'); IKE.bus.emit('history'); IKE.bus.emit('dirty'); };
+
+  IKE.loadProject = (p) => {
+    IKE.project = p;
+    IKE.ui.sel = null; IKE.ui.selUniverse = p.universes[0] ? p.universes[0].id : null; IKE.ui.preview = {};
+    H.reset();
+    IKE.bus.emit('change');
+  };
+
+  /* valida/normaliza um projeto lido de JSON (preenche campos em falta sem apagar nada) */
+  IKE.normalizeProject = (p) => {
+    if (!p || p.format !== 'ikemen-select-editor') throw new Error('Ficheiro de projeto inválido (formato desconhecido).');
+    const base = IKE.newProject();
+    p.meta = Object.assign(base.meta, p.meta || {});
+    p.assets = p.assets || {}; p.library = (p.library || []).map((c) => Object.assign(D.library(), c, { assets: Object.assign({ small: null, big: null, stand: null }, c.assets || {}) }));
+    p.raw = Object.assign({ selectDef: null, layoutLua: null, systemDef: null }, p.raw || {});
+    p.universes = (p.universes || []).map((u) => {
+      const nu = Object.assign(D.universe(u.name, 0, 0), u);
+      nu.face = Object.assign(D.face(), u.face || {});
+      nu.rows = (u.rows || []).map((r) => ({ id: r.id || IKE.uid('r'), slots: (r.slots || []).map((s) => normSlot(s)) }));
+      return nu;
+    });
+    return p;
+  };
+  function normSlot(s) {
+    const n = Object.assign(D.slot(), s);
+    n.entry = Object.assign(D.entry(), s.entry || {});
+    n.cell = Object.assign(D.cell(), s.cell || {});
+    n.image = Object.assign(D.image(), s.image || {});
+    n.name = Object.assign(D.name(), s.name || {});
+    n.sprite = Object.assign(D.sprite(), s.sprite || {});
+    return n;
+  }
+  IKE.normSlot = normSlot;
+
+  IKE.serializeProject = () => JSON.stringify(IKE.project);
+
+  IKE.history.reset();
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* exporter.js — conversão projeto <-> select.def / select_layout.lua / JSON / ZIP / system.def (só leitura).
+ *
+ * Preservação:
+ *  - select.def: o texto original fica em project.raw.selectDef.text; ao exportar só as entradas de [Characters] mudam.
+ *  - select_layout.lua: chaves desconhecidas (topo, universos, slots e sub-tabelas) ficam em "extra"/"_x" e voltam na exportação.
+ */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+  const L = () => IKE.Lua;
+  const T = (items) => ({ t: 'table', items });
+  const isT = (v) => v && typeof v === 'object' && v.t === 'table';
+
+  const MAP = {
+    cell: [['dx', 'dx', 0], ['dy', 'dy', 0], ['w', 'w', null], ['h', 'h', null], ['scale', 'scale', 100], ['pad', 'pad', 0], ['alignH', 'align_h', 'center'], ['alignV', 'align_v', 'middle']],
+    image: [['visible', 'visible', true], ['dx', 'dx', 0], ['dy', 'dy', 0], ['w', 'w', null], ['h', 'h', null], ['scale', 'scale', 100], ['fit', 'fit', 'contain']],
+    name: [['visible', 'visible', true], ['text', 'text', null], ['where', 'where', 'face'], ['x', 'x', null], ['y', 'y', null], ['size', 'size', null], ['align', 'align', 'left'], ['color', 'color', '#ffffff'], ['bold', 'bold', true]],
+    sprite: [['visible', 'visible', true], ['x', 'x', null], ['y', 'y', null], ['w', 'w', null], ['h', 'h', null], ['scale', 'scale', 100], ['flip', 'flip', false]],
+    face: [['show', 'show', true], ['x', 'x', null], ['y', 'y', null], ['w', 'w', 220], ['h', 'h', null], ['clip', 'clip', true]],
+  };
+
+  /* ---------- modelo -> Lua ---------- */
+  function objToItems(o, map) {
+    const items = [];
+    map.forEach(([mk, lk]) => { if (o[mk] !== null && o[mk] !== undefined) items.push({ k: lk, v: o[mk] }); });
+    if (o._x) o._x.forEach((it) => items.push(it));
+    return items;
+  }
+  function same(o, def) { return Object.keys(def).every((k) => o[k] === def[k]); }
+
+  function srcToLua(src, assetNames, kindAuto) {
+    src = src || { type: 'auto' };
+    if (src.type === 'asset') {
+      if (src.sff) return T([{ k: 'type', v: 'sff' }, { k: 'group', v: src.sff.group }, { k: 'index', v: src.sff.index }]);
+      if (src.assetId && assetNames[src.assetId]) return T([{ k: 'type', v: 'file' }, { k: 'path', v: assetNames[src.assetId] }]);
+      if (src.file) return T([{ k: 'type', v: 'file' }, { k: 'path', v: src.file }]);
+    }
+    return T([{ k: 'type', v: 'auto' }]);
+  }
+
+  function slotToLua(s, assetNames) {
+    const items = [{ k: 'kind', v: s.kind }];
+    if (s.kind === 'char') {
+      const ch = IKE.q.char(s.charId);
+      if (ch) items.push({ k: 'char', v: ch.ref });
+      if (s.entry.rest) items.push({ k: 'params', v: s.entry.rest });
+    }
+    const defCell = IKE.defaults.cell();
+    if (s.kind === 'char' || !same(s.cell, defCell)) items.push({ k: 'cell', v: T(objToItems(s.cell, MAP.cell)) });
+    if (s.kind === 'char') {
+      items.push({ k: 'image', v: T(objToItems(s.image, MAP.image).concat([{ k: 'source', v: srcToLua(s.image.src, assetNames) }])) });
+      items.push({ k: 'name', v: T(objToItems(s.name, MAP.name)) });
+      items.push({ k: 'sprite', v: T(objToItems(s.sprite, MAP.sprite).concat([{ k: 'source', v: srcToLua(s.sprite.src, assetNames) }])) });
+    }
+    if (s.extra) s.extra.forEach((it) => items.push(it));
+    return T(items);
+  }
+
+  function assetNameMap() {
+    const names = {}, used = new Set();
+    const P = IKE.project;
+    const need = new Set();
+    IKE.q.flat().forEach((s) => {
+      [s.image.src, s.sprite.src].forEach((src) => { if (src && src.type === 'asset' && src.assetId && !src.sff) need.add(src.assetId); });
+    });
+    need.forEach((id) => {
+      const a = P.assets[id]; if (!a) return;
+      let base = IKE.safeFileName(a.name || id), n = base, i = 1;
+      while (used.has(n.toLowerCase())) { const e = base.lastIndexOf('.'); n = e > 0 ? base.slice(0, e) + '_' + (++i) + base.slice(e) : base + '_' + (++i); }
+      used.add(n.toLowerCase());
+      names[id] = 'select_assets/' + n;
+    });
+    return names;
+  }
+
+  function buildLayoutTable(assetNames) {
+    const P = IKE.project;
+    const cols = Math.max(1, ...P.universes.map((u) => IKE.q.cols(u)));
+    const rowsTotal = P.universes.reduce((n, u) => n + u.rows.length, 0);
+    const uItems = P.universes.map((u) => {
+      const it = [
+        { k: 'name', v: u.name },
+        { k: 'cell', v: T([{ k: 'w', v: u.cellW }, { k: 'h', v: u.cellH }]) },
+        { k: 'spacing', v: T([{ k: 'x', v: u.spacingX }, { k: 'y', v: u.spacingY }]) },
+        { k: 'offset_x', v: u.offsetX },
+        { k: 'face', v: T(objToItems(u.face, MAP.face)) },
+        { k: 'rows', v: T(u.rows.map((r) => ({ k: null, v: T(r.slots.map((s) => ({ k: null, v: slotToLua(s, assetNames) }))) }))) },
+      ];
+      if (u.extra) u.extra.forEach((x) => it.push(x));
+      return { k: null, v: T(it) };
+    });
+    const top = [
+      { k: 'schema', v: 'ikemen-select-layout' },
+      { k: 'version', v: 1 },
+      { k: 'localcoord', v: T([{ k: null, v: P.meta.localcoordW }, { k: null, v: P.meta.localcoordH }]) },
+      { k: 'origin', v: T([{ k: null, v: P.meta.originX }, { k: null, v: P.meta.originY }]) },
+      { k: 'universe_gap', v: P.meta.universeGap },
+      { k: 'engine_hint', v: T([{ k: 'columns', v: cols }, { k: 'rows', v: rowsTotal }]) },
+      { k: 'universes', v: T(uItems) },
+    ];
+    const raw = P.raw.layoutLua;
+    if (raw && raw.extra) raw.extra.forEach((x) => top.push(x));
+    return T(top);
+  }
+
+  const LUA_DOC = [
+    '-- select_layout.lua — gerado pelo Ikemen Select Editor',
+    '-- Esquema "ikemen-select-layout" v1. Coordenadas em pixels do localcoord. Posições x/y de células são relativas à grelha do universo;',
+    '-- image.* é relativo à célula, name.* e sprite.* são relativos à janela "face" do universo (name.where = "face") ou à célula (name.where = "slot").',
+    '-- source.type: "auto" (retrato 9000,0 / sprite de pé), "sff" (group,index) ou "file" (caminho em select_assets/).',
+    '-- ATENÇÃO: o Ikemen GO ainda NÃO lê este ficheiro. Ver README ("Estado de integração").',
+  ].join('\n');
+
+  function exportLayoutLua() {
+    const names = assetNameMap();
+    const raw = IKE.project.raw.layoutLua;
+    const header = raw && raw.header ? raw.header : LUA_DOC;
+    return { text: L().serialize(buildLayoutTable(names), header), assetNames: names };
+  }
+
+  /* ---------- Lua -> modelo ---------- */
+  function itemsToObj(tbl, map, def) {
+    const o = def;
+    const known = map.map((m) => m[1]);
+    const x = [];
+    tbl.items.forEach((it) => {
+      const m = map.find((mm) => mm[1] === it.k);
+      if (m) o[m[0]] = it.v;
+      else if (!(it.k === 'source')) x.push(it);
+    });
+    if (x.length) o._x = x; else delete o._x;
+    return o;
+  }
+  function luaToSrc(tbl, ch, which) {
+    if (!isT(tbl)) return { type: 'auto' };
+    const get = (k) => { const it = tbl.items.find((i) => i.k === k); return it ? it.v : undefined; };
+    const type = get('type');
+    if (type === 'sff') {
+      const group = get('group'), index = get('index');
+      let assetId = null;
+      if (ch) { if (group === 9000 && index === 0) assetId = ch.assets.small; else if (group === 9000 && index === 1) assetId = ch.assets.big; }
+      return { type: 'asset', assetId, sff: { group, index } };
+    }
+    if (type === 'file') return { type: 'asset', assetId: null, file: get('path') };
+    return { type: 'auto' };
+  }
+
+  function ensureChar(ref) {
+    let ch = IKE.q.charByRef(ref);
+    if (!ch) {
+      const base = IKE.stripExt(IKE.baseName(ref));
+      ch = IKE.lib.upsert({ ref, name: base, displayName: base, hasFiles: false, missing: true });
+    }
+    return ch;
+  }
+
+  function luaToSlot(tbl) {
+    const s = IKE.defaults.slot();
+    const x = [];
+    tbl.items.forEach((it) => {
+      switch (it.k) {
+        case 'kind': s.kind = ['char', 'random', 'empty'].includes(it.v) ? it.v : 'empty'; break;
+        case 'char': s.charId = ensureChar(String(it.v)).id; break;
+        case 'params': s.entry.rest = String(it.v); break;
+        case 'cell': if (isT(it.v)) itemsToObj(it.v, MAP.cell, s.cell); break;
+        case 'image': if (isT(it.v)) { itemsToObj(it.v, MAP.image, s.image); s._srcI = it.v.items.find((i) => i.k === 'source'); } break;
+        case 'name': if (isT(it.v)) itemsToObj(it.v, MAP.name, s.name); break;
+        case 'sprite': if (isT(it.v)) { itemsToObj(it.v, MAP.sprite, s.sprite); s._srcS = it.v.items.find((i) => i.k === 'source'); } break;
+        default: x.push(it);
+      }
+    });
+    if (s.kind === 'char' && !s.charId) s.kind = 'empty';
+    const ch = s.charId ? IKE.q.char(s.charId) : null;
+    s.image.src = luaToSrc(s._srcI && s._srcI.v, ch, 'image'); s.sprite.src = luaToSrc(s._srcS && s._srcS.v, ch, 'sprite');
+    delete s._srcI; delete s._srcS;
+    if (x.length) s.extra = x;
+    return s;
+  }
+
+  /* Importa um select_layout.lua. Devolve um relatório. Não altera o projeto se der erro. */
+  function importLayoutLua(text) {
+    const parsed = L().parse(text);
+    const top = parsed.value;
+    const get = (k) => { const it = top.items.find((i) => i.k === k); return it ? it.v : undefined; };
+    const P = IKE.project;
+    const universes = get('universes');
+    const known = ['schema', 'version', 'localcoord', 'origin', 'universe_gap', 'engine_hint', 'universes'];
+    const report = { universes: 0, slots: 0, preservedOnly: false, extras: 0 };
+    if (!isT(universes) || get('schema') !== 'ikemen-select-layout') {
+      // formato desconhecido: guardado intacto e reescrito tal como veio
+      P.raw.layoutLua = { header: parsed.header, extra: top.items };
+      report.preservedOnly = true; report.extras = top.items.length;
+      return report;
+    }
+    const newU = [];
+    universes.items.forEach((uit) => {
+      if (!isT(uit.v)) return;
+      const u = IKE.defaults.universe('Universo', 0, 0);
+      const x = [];
+      uit.v.items.forEach((it) => {
+        switch (it.k) {
+          case 'name': u.name = String(it.v); break;
+          case 'cell': if (isT(it.v)) it.v.items.forEach((c) => { if (c.k === 'w') u.cellW = c.v; if (c.k === 'h') u.cellH = c.v; }); break;
+          case 'spacing': if (isT(it.v)) it.v.items.forEach((c) => { if (c.k === 'x') u.spacingX = c.v; if (c.k === 'y') u.spacingY = c.v; }); break;
+          case 'offset_x': u.offsetX = it.v; break;
+          case 'face': if (isT(it.v)) itemsToObj(it.v, MAP.face, u.face); break;
+          case 'rows':
+            if (isT(it.v)) it.v.items.forEach((rit) => {
+              if (!isT(rit.v)) return;
+              const row = { id: IKE.uid('r'), slots: [] };
+              rit.v.items.forEach((sit) => { if (isT(sit.v)) { row.slots.push(luaToSlot(sit.v)); report.slots++; } });
+              u.rows.push(row);
+            });
+            break;
+          default: x.push(it);
+        }
+      });
+      if (x.length) u.extra = x;
+      newU.push(u);
+    });
+    P.universes = newU; report.universes = newU.length;
+    const lc = get('localcoord'); if (isT(lc) && lc.items.length >= 2) { P.meta.localcoordW = lc.items[0].v; P.meta.localcoordH = lc.items[1].v; }
+    const og = get('origin'); if (isT(og) && og.items.length >= 2) { P.meta.originX = og.items[0].v; P.meta.originY = og.items[1].v; }
+    const gap = get('universe_gap'); if (typeof gap === 'number') P.meta.universeGap = gap;
+    const extra = top.items.filter((it) => !known.includes(it.k));
+    P.raw.layoutLua = { header: parsed.header, extra };
+    report.extras = extra.length;
+    return report;
+  }
+
+  /* ---------- select.def ---------- */
+  function exportSelectDef() {
+    const raw = IKE.project.raw.selectDef;
+    return IKE.SelectDef.build(IKE.project, raw ? raw.text : null);
+  }
+
+  function importSelectDef(text) {
+    const P = IKE.project;
+    const parsed = IKE.SelectDef.parse(text);
+    if (!parsed.hasCharacters) throw new Error('Não encontrei a secção [Characters] neste select.def.');
+    const rep = { entries: parsed.entries.length, newLibrary: 0, universes: 0 };
+    const refs = new Set(); parsed.entries.forEach((e) => { if (e.type === 'char') refs.add(e.ref); });
+    refs.forEach((ref) => { if (!IKE.q.charByRef(ref)) { ensureChar(ref); rep.newLibrary++; } });
+    const toSlot = (s, e) => {
+      s.entry = IKE.defaults.entry();
+      s.image = IKE.defaults.image(); s.name = IKE.defaults.name(); s.sprite = IKE.defaults.sprite();
+      if (!e) { s.kind = 'empty'; s.charId = null; return; }
+      s.entry.pre = e.pre || []; s.entry.comment = e.comment; s.entry.raw = e.raw;
+      if (e.type === 'random') { s.kind = 'random'; s.charId = null; s.entry.rawRef = e.ref; }
+      else if (e.type === 'empty') { s.kind = 'empty'; s.charId = null; }
+      else { s.kind = 'char'; s.charId = IKE.q.charByRef(e.ref).id; s.entry.rest = e.rest; s.entry.rawRef = e.ref; }
+    };
+    const entries = parsed.entries;
+    if (parsed.universes && parsed.gridCols) {
+      const cols = parsed.gridCols;
+      let pos = 0;
+      const old = P.universes;
+      const out = [];
+      parsed.universes.forEach((mu, i) => {
+        const u = old[i] || IKE.defaults.universe(mu.name, 0, 0);
+        u.name = mu.name;
+        const rows = [];
+        for (let r = 0; r < Math.max(1, mu.rows); r++) {
+          const len = mu.rowlens[r] || mu.cols || cols;
+          const orow = u.rows[r];
+          const row = orow || { id: IKE.uid('r'), slots: [] };
+          while (row.slots.length < len) row.slots.push(IKE.defaults.slot());
+          row.slots.length = len;
+          for (let c = 0; c < cols; c++) { const e = entries[pos++]; if (c < len) toSlot(row.slots[c], e && e.type === 'empty' && !e.pre.length ? null : e); }
+          rows.push(row);
+        }
+        u.rows = rows;
+        out.push(u);
+      });
+      P.universes = out; rep.universes = out.length;
+    } else {
+      // sem marcadores: preenche as grelhas existentes pela ordem; o excedente vira novas linhas no último universo
+      const slots = []; P.universes.forEach((u) => u.rows.forEach((r) => r.slots.forEach((s) => slots.push(s))));
+      let i = 0;
+      for (; i < slots.length && i < entries.length; i++) toSlot(slots[i], entries[i]);
+      for (; i < slots.length; i++) toSlot(slots[i], null);
+      if (entries.length > slots.length) {
+        const u = P.universes[P.universes.length - 1];
+        const cols = Math.max(1, IKE.q.cols(u));
+        for (let k = slots.length; k < entries.length; k += cols) {
+          const row = IKE.defaults.row(cols);
+          for (let c = 0; c < cols && k + c < entries.length; c++) toSlot(row.slots[c], entries[k + c]);
+          u.rows.push(row);
+        }
+      }
+      rep.universes = P.universes.length;
+    }
+    P.raw.selectDef = { text };
+    return rep;
+  }
+
+  /* ---------- system.def (só leitura de parâmetros úteis) ---------- */
+  function readSystemDef(text) {
+    const ini = IKE.Ini.parse(text);
+    const nums = (v) => (v == null ? null : String(v).split(',').map((x) => parseFloat(x)).filter((n) => !isNaN(n)));
+    const lc = nums(ini.get('info', 'localcoord')), cs = nums(ini.get('select info', 'cell.size')), sp = nums(ini.get('select info', 'cell.spacing')), pos = nums(ini.get('select info', 'pos'));
+    return {
+      localcoord: lc && lc.length >= 2 ? lc : null, rows: parseInt(ini.get('select info', 'rows'), 10) || null, columns: parseInt(ini.get('select info', 'columns'), 10) || null,
+      cellSize: cs && cs.length >= 2 ? cs : null, spacing: sp && sp.length ? sp : null, pos: pos && pos.length >= 2 ? pos : null,
+    };
+  }
+
+  /* ---------- pacote ZIP ---------- */
+  function buildPackage() {
+    const files = [];
+    const lua = exportLayoutLua();
+    files.push({ name: 'select.def', data: exportSelectDef() });
+    files.push({ name: 'select_layout.lua', data: lua.text });
+    files.push({ name: 'projeto.ikeselect.json', data: IKE.serializeProject() });
+    Object.keys(lua.assetNames).forEach((id) => { const a = IKE.project.assets[id]; if (a) files.push({ name: lua.assetNames[id], data: IKE.dataUrlToBytes(a.dataUrl) }); });
+    return IKE.Zip.build(files);
+  }
+
+  IKE.Export = { selectDef: exportSelectDef, layoutLua: exportLayoutLua, importLayoutLua, importSelectDef, readSystemDef, buildPackage, buildLayoutTable, MAP };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* scene.js — área central: desenha os universos/slots e trata toda a interação (selecionar, trocar, arrastar,
+ * redimensionar, largar personagens/imagens, zoom). O modelo em IKE.project é a única fonte de verdade;
+ * a cena é sempre reconstruída a partir dele (nunca guarda estado próprio dos slots).
+ */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+  const G = IKE.geom, Q = IKE.q, ui = IKE.ui;
+  let sceneEl, sizer, world;
+  const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+  const px = (n) => Math.round(n * 100) / 100 + 'px';
+  const place = (d, r) => { d.style.left = px(r.x); d.style.top = px(r.y); d.style.width = px(r.w); d.style.height = px(r.h); };
+
+  /* ---------- retângulo do elemento ativo (relativo à origem do universo) ---------- */
+  function targetRect(f, target) {
+    const { u, ri, ci, slot: s } = f;
+    const cr = G.cellRect(u, ri, ci, s);
+    if (target === 'cell') return cr;
+    if (target === 'image') return s.kind === 'char' ? G.imageRect(cr, s, Q.imageAsset(s)) : null;
+    if (target === 'name') {
+      if (s.kind === 'empty') return null;
+      if (s.name.where === 'slot') { const b = G.nameBox(s, cr); return { x: cr.x + b.x, y: cr.y + b.y, w: b.w, h: b.h }; }
+      if (!u.face.show) return null;
+      const fr = G.faceRect(u), b = G.nameBox(s, fr);
+      return { x: fr.x + b.x, y: fr.y + b.y, w: b.w, h: b.h };
+    }
+    if (target === 'sprite') {
+      if (s.kind !== 'char' || !u.face.show) return null;
+      const fr = G.faceRect(u), r = G.spriteRect(fr, s, Q.spriteAsset(s));
+      return { x: fr.x + r.x, y: fr.y + r.y, w: r.w, h: r.h };
+    }
+    return null;
+  }
+
+  /* ---------- construção ---------- */
+  function imgEl(asset, r) {
+    const i = el('img'); i.src = asset.dataUrl; i.draggable = false; i.alt = '';
+    place(i, r); return i;
+  }
+  function buildSlot(u, ri, ci, s) {
+    const cr = G.cellRect(u, ri, ci, s);
+    const sel = ui.sel && ui.sel.sid === s.id;
+    const d = el('div', 'slot k-' + s.kind + (sel ? ' sel' : ''));
+    d.dataset.uid = u.id; d.dataset.sid = s.id;
+    place(d, cr);
+    if (s.kind === 'char') {
+      if (s.image.visible) {
+        const asset = Q.imageAsset(s);
+        const ir = G.imageRect(cr, s, asset);
+        const rel = { x: ir.x - cr.x, y: ir.y - cr.y, w: ir.w, h: ir.h };
+        if (asset) d.appendChild(imgEl(asset, rel));
+        else { const ph = el('div', 'img-missing'); place(ph, rel); ph.textContent = '?'; d.appendChild(ph); }
+      }
+      if (s.name.where === 'slot' && s.name.visible) {
+        const b = G.nameBox(s, cr), t = el('span', 'nm');
+        t.textContent = Q.displayName(s); t.style.left = px(b.x); t.style.top = px(b.y); t.style.fontSize = px(b.size); t.style.color = s.name.color; t.style.fontWeight = s.name.bold ? '700' : '400';
+        d.appendChild(t);
+      }
+    } else if (s.kind === 'random') { const q = el('div', 'rnd'); q.textContent = '?'; q.style.fontSize = px(Math.min(cr.w, cr.h) * 0.6); d.appendChild(q); }
+    if (ui.showIndex) { const n = el('div', 'idx'); n.textContent = Q.slotIndex(u, ri, ci); d.appendChild(n); }
+    return d;
+  }
+  function previewSlot(u) {
+    const sid = ui.preview[u.id] || (ui.sel && ui.sel.uid === u.id ? ui.sel.sid : null);
+    return sid ? Q.findSlot(u.id, sid) : null;
+  }
+  function buildFace(u) {
+    const fr = G.faceRect(u);
+    const d = el('div', 'face' + (u.face.clip ? ' clip' : ''));
+    d.dataset.uid = u.id; place(d, fr);
+    const lab = el('div', 'face-label'); lab.textContent = 'Janela de apresentação (face)'; d.appendChild(lab);
+    const pv = previewSlot(u);
+    if (pv && pv.slot.kind === 'char') {
+      const s = pv.slot;
+      if (s.sprite.visible) {
+        const asset = Q.spriteAsset(s), r = G.spriteRect(fr, s, asset);
+        if (asset) { const i = imgEl(asset, r); if (s.sprite.flip) i.style.transform = 'scaleX(-1)'; d.appendChild(i); }
+        else { const ph = el('div', 'img-missing'); place(ph, r); ph.textContent = '?'; d.appendChild(ph); }
+      }
+      if (s.name.where === 'face' && s.name.visible) {
+        const b = G.nameBox(s, fr), t = el('span', 'nm face-nm');
+        t.textContent = Q.displayName(s); t.style.left = px(b.x); t.style.top = px(b.y); t.style.fontSize = px(b.size); t.style.color = s.name.color; t.style.fontWeight = s.name.bold ? '700' : '400';
+        d.appendChild(t);
+      }
+    }
+    return d;
+  }
+  const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+  function buildSelBox(u) {
+    if (!ui.sel || ui.sel.uid !== u.id) return null;
+    const f = Q.selected(); if (!f) return null;
+    const r = targetRect(f, ui.target);
+    if (!r) return null;
+    const b = el('div', 'selbox t-' + ui.target + (ui.tool === 'edit' ? ' editing' : ''));
+    place(b, r);
+    const tag = el('div', 'selbox-tag'); tag.textContent = { cell: 'Célula', image: 'Imagem', name: 'Nome', sprite: 'Sprite' }[ui.target] + ' · ' + Math.round(r.x) + ',' + Math.round(r.y) + ' · ' + Math.round(r.w) + '×' + Math.round(r.h);
+    b.appendChild(tag);
+    if (ui.tool === 'edit') {
+      const hs = ui.target === 'name' ? ['nw', 'ne', 'se', 'sw'] : HANDLES;
+      hs.forEach((h) => { const hd = el('div', 'handle h-' + h); hd.dataset.h = h; b.appendChild(hd); });
+    }
+    return b;
+  }
+  function buildUniverse(u, r) {
+    const d = el('div', 'universe'); d.dataset.uid = u.id;
+    d.style.left = px(r.x); d.style.top = px(r.y); d.style.width = px(r.w); d.style.height = px(r.h);
+    const head = el('div', 'u-head' + (ui.selUniverse === u.id ? ' sel' : ''));
+    head.dataset.uid = u.id;
+    head.style.left = px(u.offsetX); head.style.width = px(Math.max(G.gridW(u), 140));
+    const t = el('span', 'u-name'); t.textContent = u.name; head.appendChild(t);
+    const m = el('span', 'u-meta'); m.textContent = Q.cols(u) + '×' + u.rows.length; head.appendChild(m);
+    d.appendChild(head);
+    u.rows.forEach((row, ri) => row.slots.forEach((s, ci) => d.appendChild(buildSlot(u, ri, ci, s))));
+    if (u.face.show) d.appendChild(buildFace(u));
+    const sb = buildSelBox(u); if (sb) d.appendChild(sb);
+    return d;
+  }
+
+  function applyZoom() {
+    const lay = IKE.geom.layout();
+    world.style.width = lay._W + 'px'; world.style.height = lay._H + 'px';
+    world.style.transform = 'scale(' + ui.zoom + ')';
+    world.style.setProperty('--inv', String(1 / ui.zoom));
+    sizer.style.width = Math.ceil(lay._W * ui.zoom) + 'px'; sizer.style.height = Math.ceil(lay._H * ui.zoom) + 'px';
+    return lay;
+  }
+  function renderAll() {
+    const lay = applyZoom();
+    world.classList.toggle('pix', ui.pixelated);
+    world.textContent = '';
+    IKE.project.universes.forEach((u) => world.appendChild(buildUniverse(u, lay[u.id])));
+    IKE.bus.emit('zoom');
+  }
+  function refreshUniverse(uid) {
+    const u = Q.universe(uid); if (!u) return;
+    const lay = IKE.geom.layout();
+    const old = world.querySelector('.universe[data-uid="' + uid + '"]');
+    const nu = buildUniverse(u, lay[uid]);
+    if (old) world.replaceChild(nu, old); else renderAll();
+  }
+  function setZoom(z, cx, cy) {
+    z = IKE.clamp(z, 0.25, 4);
+    const old = ui.zoom;
+    if (cx == null) { cx = sceneEl.clientWidth / 2; cy = sceneEl.clientHeight / 2; }
+    const wx = (sceneEl.scrollLeft + cx) / old, wy = (sceneEl.scrollTop + cy) / old;
+    ui.zoom = z;
+    applyZoom();
+    sceneEl.scrollLeft = wx * z - cx; sceneEl.scrollTop = wy * z - cy;
+    IKE.bus.emit('zoom');
+  }
+
+  /* ---------- seleção ---------- */
+  function select(uid, sid, keepTab) {
+    const prev = ui.sel ? ui.sel.uid : null;
+    ui.sel = sid ? { uid, sid } : null;
+    ui.selUniverse = uid;
+    if (sid) ui.preview[uid] = sid;
+    if (!keepTab && sid) ui.tab = 'slot';
+    IKE.bus.emit('select');
+    if (prev && prev !== uid) refreshUniverse(prev);
+    refreshUniverse(uid);
+  }
+  function selectUniverse(uid) {
+    const prev = ui.sel ? ui.sel.uid : null;
+    ui.selUniverse = uid; ui.tab = 'universe';
+    IKE.bus.emit('select');
+    renderAll();
+    void prev;
+  }
+
+  /* ---------- edição de elementos (arrastar/redimensionar) ---------- */
+  function resizeRect(R, h, dx, dy, keep) {
+    let x = R.x, y = R.y, w = R.w, hh = R.h;
+    if (h.includes('e')) w += dx;
+    if (h.includes('w')) { x += dx; w -= dx; }
+    if (h.includes('s')) hh += dy;
+    if (h.includes('n')) { y += dy; hh -= dy; }
+    if (keep && h.length === 2) {
+      const ratio = R.w / (R.h || 1);
+      if (Math.abs(w - R.w) / (R.w || 1) >= Math.abs(hh - R.h) / (R.h || 1)) hh = w / ratio; else w = hh * ratio;
+      if (h.includes('w')) x = R.x + R.w - w;
+      if (h.includes('n')) y = R.y + R.h - hh;
+    }
+    if (w < 2) { if (h.includes('w')) x -= 2 - w; w = 2; }
+    if (hh < 2) { if (h.includes('n')) y -= 2 - hh; hh = 2; }
+    return { x, y, w, h: hh };
+  }
+  const snapOf = (s) => IKE.clone({ cell: s.cell, image: s.image, name: s.name, sprite: s.sprite });
+  function restoreSnap(s, sn) { ['cell', 'image', 'name', 'sprite'].forEach((k) => Object.assign(s[k], IKE.clone(sn[k]))); }
+
+  /* move o elemento ativo (dx,dy em pixels do mundo) a partir do estado guardado em `sn` (ou do atual) */
+  function applyMove(f, target, dx, dy, sn) {
+    const { u, ri, ci, slot: s } = f;
+    if (sn) restoreSnap(s, sn);
+    dx = Math.round(dx); dy = Math.round(dy);
+    if (target === 'cell') { s.cell.dx += dx; s.cell.dy += dy; }
+    else if (target === 'image') { s.image.dx += dx; s.image.dy += dy; }
+    else if (target === 'name') {
+      const cr = G.cellRect(u, ri, ci, s), cont = s.name.where === 'slot' ? cr : { w: G.faceRect(u).w, h: G.faceRect(u).h };
+      const b = G.nameBox(s, cont);
+      s.name.x = Math.round(b.ax + dx); s.name.y = Math.round(b.ay + dy); if (s.name.size == null) s.name.size = b.size;
+    } else if (target === 'sprite') {
+      const fr = G.faceRect(u), r = G.spriteRect(fr, s, Q.spriteAsset(s));
+      s.sprite.x = Math.round(r.x + dx); s.sprite.y = Math.round(r.y + dy);
+      if (s.sprite.w == null) { s.sprite.w = Math.round(r.w / (s.sprite.scale / 100)); s.sprite.h = Math.round(r.h / (s.sprite.scale / 100)); }
+    }
+  }
+  function applyResize(f, target, R0, R, sn) {
+    const { u, ri, ci, slot: s } = f;
+    if (sn) restoreSnap(s, sn);
+    const cr = G.cellRect(u, ri, ci, s);
+    if (target === 'cell') G.setCellRect(u, ri, ci, s, R);
+    else if (target === 'image') G.setImageRect(cr, s, Q.imageAsset(s), R);
+    else if (target === 'sprite') { const fr = G.faceRect(u); G.setSpriteRect(s, { x: R.x - fr.x, y: R.y - fr.y, w: R.w, h: R.h }); }
+    else if (target === 'name') {
+      const origin = s.name.where === 'slot' ? cr : G.faceRect(u);
+      const b0 = G.nameBox(s, origin);
+      const size = IKE.clamp(Math.round(b0.size * (R.h / R0.h)), 4, 400);
+      s.name.size = size;
+      const b1 = G.nameBox(s, origin); // largura nova
+      let x = R.x - origin.x, y = R.y - origin.y;
+      if (R.x !== R0.x) x = R0.x + R0.w - b1.w - origin.x;
+      if (R.y !== R0.y) y = R0.y + R0.h - b1.h - origin.y;
+      s.name.x = Math.round(s.name.align === 'center' ? x + b1.w / 2 : s.name.align === 'right' ? x + b1.w : x); s.name.y = Math.round(y);
+    }
+  }
+
+  function startEditDrag(e, handle) {
+    const f = Q.selected(); if (!f) return;
+    const target = ui.target, R0 = targetRect(f, target); if (!R0) return;
+    const sn = snapOf(f.slot), x0 = e.clientX, y0 = e.clientY;
+    let moved = false;
+    const mv = (ev) => {
+      const dx = (ev.clientX - x0) / ui.zoom, dy = (ev.clientY - y0) / ui.zoom;
+      if (!moved && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 2) return;
+      moved = true;
+      const ff = Q.selected(); if (!ff) return;
+      if (handle === 'move') applyMove(ff, target, dx, dy, sn);
+      else applyResize(ff, target, R0, resizeRect(R0, handle, dx, dy, ev.shiftKey), sn);
+      refreshUniverse(ff.u.id);
+      IKE.bus.emit('live');
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+      if (moved) IKE.commit(handle === 'move' ? 'Mover ' + target : 'Redimensionar ' + target);
+    };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  }
+
+  function nudge(dx, dy) {
+    const f = Q.selected(); if (!f) return false;
+    if (!targetRect(f, ui.target)) return false;
+    applyMove(f, ui.target, dx, dy);
+    refreshUniverse(f.u.id); IKE.bus.emit('live');
+    return true;
+  }
+
+  /* ---------- arrastar para reorganizar (trocar conteúdo entre slots) ---------- */
+  function startReorder(e, slotEl) {
+    const sx = e.clientX, sy = e.clientY;
+    const src = { uid: slotEl.dataset.uid, sid: slotEl.dataset.sid };
+    let ghost = null, over = null;
+    const clearOver = () => { if (over) over.classList.remove('drop'); over = null; };
+    const mv = (ev) => {
+      if (!ghost) {
+        if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 5) return;
+        ghost = slotEl.cloneNode(true); ghost.className = 'slot ghost k-char'; ghost.style.transform = 'scale(' + ui.zoom + ')'; ghost.style.transformOrigin = '0 0';
+        ghost.style.position = 'fixed'; ghost.style.pointerEvents = 'none'; ghost.style.zIndex = 9999;
+        document.body.appendChild(ghost);
+      }
+      ghost.style.left = ev.clientX - 10 + 'px'; ghost.style.top = ev.clientY - 10 + 'px';
+      const t = document.elementFromPoint(ev.clientX, ev.clientY);
+      const s = t && t.closest ? t.closest('.slot:not(.ghost)') : null;
+      if (s !== over) { clearOver(); if (s && s.dataset.sid !== src.sid) { over = s; s.classList.add('drop'); } }
+      const r = sceneEl.getBoundingClientRect();
+      if (ev.clientY < r.top + 36) sceneEl.scrollTop -= 14; else if (ev.clientY > r.bottom - 36) sceneEl.scrollTop += 14;
+      if (ev.clientX < r.left + 36) sceneEl.scrollLeft -= 14; else if (ev.clientX > r.right - 36) sceneEl.scrollLeft += 14;
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+      if (ghost) { ghost.remove(); }
+      if (ghost && over) {
+        const a = Q.findSlot(src.uid, src.sid), b = Q.findSlot(over.dataset.uid, over.dataset.sid);
+        if (a && b) {
+          IKE.ops.swapContent(a.slot, b.slot);
+          ui.sel = { uid: b.u.id, sid: b.slot.id }; ui.selUniverse = b.u.id; ui.preview[b.u.id] = b.slot.id; ui.preview[a.u.id] = a.slot.id;
+          IKE.commit('Trocar slots');
+          IKE.bus.emit('select');
+          return;
+        }
+      }
+      clearOver();
+    };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  }
+
+  /* ---------- largar da biblioteca / do sistema de ficheiros ---------- */
+  function dropTargetOf(t) {
+    const slot = t.closest && t.closest('.slot'), face = t.closest && t.closest('.face');
+    return { slot, face };
+  }
+  async function handleDrop(e) {
+    e.preventDefault();
+    const { slot, face } = dropTargetOf(e.target);
+    world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
+    const dt = e.dataTransfer;
+    const raw = dt.getData('application/x-ike-item');
+    if (raw && slot) {
+      const it = JSON.parse(raw);
+      const f = Q.findSlot(slot.dataset.uid, slot.dataset.sid); if (!f) return;
+      if (it.type === 'char') { if (!Q.char(it.id)) return; IKE.ops.assignChar(f.slot, it.id); }
+      else if (it.type === 'random') IKE.ops.setKind(f.slot, 'random');
+      else if (it.type === 'empty') IKE.ops.clearContent(f.slot);
+      select(f.u.id, f.slot.id, false);
+      IKE.commit('Atribuir ' + (it.type === 'char' ? Q.char(it.id).displayName : it.type));
+      return;
+    }
+    const files = Array.from(dt.files || []);
+    if (files.length && (slot || face)) {
+      let f;
+      if (slot) f = Q.findSlot(slot.dataset.uid, slot.dataset.sid);
+      else { const u = Q.universe(face.dataset.uid); f = u && previewSlot(u); }
+      if (!f || f.slot.kind !== 'char') return IKE.UI.toast('Larga a imagem sobre um slot com um personagem.', 'warn');
+      try {
+        const a = await IKE.Mugen.fileToAsset(files[0]);
+        const id = IKE.addAsset(a);
+        if (face) f.slot.sprite.src = { type: 'asset', assetId: id }; else f.slot.image.src = { type: 'asset', assetId: id };
+        select(f.u.id, f.slot.id, true);
+        IKE.commit(face ? 'Substituir sprite' : 'Substituir imagem do slot');
+      } catch (err) { IKE.UI.toast(err.message, 'err'); }
+    }
+  }
+
+  /* ---------- inicialização ---------- */
+  function init() {
+    sceneEl = document.getElementById('scene');
+    sizer = document.getElementById('sizer');
+    world = document.getElementById('world');
+
+    world.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const hd = e.target.closest('.handle');
+      if (hd) { e.preventDefault(); startEditDrag(e, hd.dataset.h); return; }
+      const sb = e.target.closest('.selbox');
+      if (sb && ui.tool === 'edit') { e.preventDefault(); startEditDrag(e, 'move'); return; }
+      const sl = e.target.closest('.slot');
+      if (sl) {
+        const wasSel = ui.sel && ui.sel.sid === sl.dataset.sid;
+        const f = Q.findSlot(sl.dataset.uid, sl.dataset.sid);
+        if (!wasSel) select(sl.dataset.uid, sl.dataset.sid, false);
+        else if (ui.tab !== 'slot') { ui.tab = 'slot'; IKE.bus.emit('select'); }
+        if (ui.tool === 'move' && f && f.slot.kind !== 'empty') {
+          e.preventDefault();
+          const again = world.querySelector('.slot[data-sid="' + sl.dataset.sid + '"]');
+          startReorder(e, again || sl);
+        }
+        return;
+      }
+      const hdr = e.target.closest('.u-head');
+      if (hdr) { selectUniverse(hdr.dataset.uid); return; }
+      const fc = e.target.closest('.face');
+      if (fc) { ui.selUniverse = fc.dataset.uid; return; }
+    });
+    world.addEventListener('dblclick', (e) => {
+      const hdr = e.target.closest('.u-head');
+      if (!hdr || e.target.tagName === 'INPUT') return;
+      const u = Q.universe(hdr.dataset.uid); if (!u) return;
+      const inp = document.createElement('input'); inp.className = 'u-rename'; inp.value = u.name;
+      hdr.textContent = ''; hdr.appendChild(inp); inp.focus(); inp.select();
+      const done = (ok) => { inp.onblur = null; if (ok && inp.value.trim() && inp.value !== u.name) { u.name = inp.value.trim(); IKE.commit('Renomear universo'); } else renderAll(); };
+      inp.onblur = () => done(true);
+      inp.onkeydown = (ev) => { if (ev.key === 'Enter') done(true); else if (ev.key === 'Escape') done(false); ev.stopPropagation(); };
+    });
+    world.addEventListener('contextmenu', (e) => {
+      const sl = e.target.closest('.slot'); if (!sl) return;
+      e.preventDefault();
+      if (!(ui.sel && ui.sel.sid === sl.dataset.sid)) select(sl.dataset.uid, sl.dataset.sid, false);
+      IKE.UI.slotMenu(e.clientX, e.clientY, sl.dataset.uid, sl.dataset.sid);
+    });
+    // largar
+    world.addEventListener('dragover', (e) => {
+      const { slot, face } = dropTargetOf(e.target);
+      const t = e.dataTransfer && e.dataTransfer.types ? Array.from(e.dataTransfer.types) : [];
+      if (!(t.includes('application/x-ike-item') || t.includes('Files'))) return;
+      if (!slot && !face) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+      world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
+      (slot || face).classList.add('drop');
+    });
+    world.addEventListener('dragleave', (e) => { if (!world.contains(e.relatedTarget)) world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop')); });
+    world.addEventListener('drop', handleDrop);
+    sceneEl.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); const r = sceneEl.getBoundingClientRect(); setZoom(ui.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top); } }, { passive: false });
+    IKE.bus.on('change', renderAll);
+    renderAll();
+  }
+
+  IKE.Scene = { init, renderAll, refreshUniverse, setZoom, select, selectUniverse, nudge, targetRect, previewSlot };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* actions.js — operações de alto nível (universos, linhas, slots, importar/exportar) + utilitários de interface (toast, modal, menus). */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+  const Q = IKE.q, ui = IKE.ui, D = IKE.defaults;
+  const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+  /* ================= interface genérica ================= */
+  const UI = (IKE.UI = {});
+  UI.toast = (msg, kind) => {
+    const box = document.getElementById('toasts');
+    const t = h('div', 'toast ' + (kind || 'ok'), msg);
+    box.appendChild(t);
+    setTimeout(() => t.classList.add('out'), kind === 'err' ? 7000 : 3500);
+    setTimeout(() => t.remove(), kind === 'err' ? 7600 : 4100);
+  };
+  UI.modal = (title, bodyEl, buttons, opts) => new Promise((resolve) => {
+    const ov = h('div', 'overlay'), box = h('div', 'modal' + (opts && opts.wide ? ' wide' : ''));
+    const hd = h('div', 'modal-h'); hd.appendChild(h('span', '', title));
+    const x = h('button', 'icon', '✕'); x.onclick = () => close(null); hd.appendChild(x);
+    const bd = h('div', 'modal-b'); bd.appendChild(bodyEl);
+    const ft = h('div', 'modal-f');
+    (buttons || [{ label: 'Fechar', value: null }]).forEach((b) => {
+      const bt = h('button', b.primary ? 'primary' : '', b.label);
+      bt.onclick = () => { if (b.validate && !b.validate()) return; close(b.value); };
+      ft.appendChild(bt);
+    });
+    box.append(hd, bd, ft); ov.appendChild(box); document.body.appendChild(ov);
+    const key = (e) => { if (e.key === 'Escape') close(null); };
+    document.addEventListener('keydown', key);
+    function close(v) { document.removeEventListener('keydown', key); ov.remove(); resolve(v); }
+    ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(null); });
+    const first = box.querySelector('input,select,textarea'); if (first) first.focus();
+  });
+  UI.confirm = (msg, okLabel) => { const p = h('p', '', msg); p.style.whiteSpace = 'pre-line'; return UI.modal('Confirmar', p, [{ label: 'Cancelar', value: false }, { label: okLabel || 'Continuar', value: true, primary: true }]); };
+  UI.menu = (x, y, items) => {
+    document.querySelectorAll('.ctx').forEach((m) => m.remove());
+    const m = h('div', 'ctx');
+    items.forEach((it) => {
+      if (it === '-') { m.appendChild(h('div', 'sep')); return; }
+      const b = h('button', '', it.label); if (it.disabled) b.disabled = true;
+      b.onclick = () => { m.remove(); it.run(); };
+      m.appendChild(b);
+    });
+    document.body.appendChild(m);
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.min(x, innerWidth - r.width - 6) + 'px'; m.style.top = Math.min(y, innerHeight - r.height - 6) + 'px';
+    setTimeout(() => document.addEventListener('mousedown', function f(e) { if (!m.contains(e.target)) { m.remove(); } document.removeEventListener('mousedown', f); }, { once: false }), 0);
+  };
+  const readText = async (file) => IKE.decodeText(await file.arrayBuffer());
+
+  /* ================= universos / linhas / slots ================= */
+  const A = (IKE.Actions = {});
+  const nonEmpty = (u) => u.rows.reduce((n, r) => n + r.slots.filter((s) => !IKE.ops.isEmpty(s)).length, 0);
+
+  A.addUniverse = () => {
+    const P = IKE.project, ref = Q.universe(ui.selUniverse) || P.universes[P.universes.length - 1];
+    const u = D.universe('Universo ' + (P.universes.length + 1), ref ? Math.max(1, Q.cols(ref)) : 7, ref ? Math.max(1, ref.rows.length) : 5);
+    if (ref) { u.cellW = ref.cellW; u.cellH = ref.cellH; u.spacingX = ref.spacingX; u.spacingY = ref.spacingY; }
+    P.universes.push(u); ui.selUniverse = u.id; ui.tab = 'universe';
+    IKE.commit('Adicionar universo');
+  };
+  A.deleteUniverse = async (uid) => {
+    const P = IKE.project, u = Q.universe(uid); if (!u) return;
+    if (P.universes.length <= 1) return UI.toast('Tem de existir pelo menos um universo.', 'warn');
+    const n = nonEmpty(u);
+    if (!(await UI.confirm('Apagar o universo "' + u.name + '"' + (n ? ' e os ' + n + ' slots preenchidos que contém' : '') + '?\n(Os personagens continuam na biblioteca. Podes desfazer com Ctrl+Z.)', 'Apagar'))) return;
+    P.universes = P.universes.filter((x) => x.id !== uid);
+    if (ui.sel && ui.sel.uid === uid) ui.sel = null;
+    ui.selUniverse = P.universes[0].id;
+    IKE.commit('Apagar universo');
+  };
+  A.duplicateUniverse = (uid) => { const u = Q.universe(uid); if (!u) return; const P = IKE.project, c = IKE.ops.cloneUniverse(u); P.universes.splice(P.universes.indexOf(u) + 1, 0, c); ui.selUniverse = c.id; IKE.commit('Duplicar universo'); };
+  A.moveUniverse = (uid, dir) => { if (IKE.ops.moveUniverse(uid, dir)) IKE.commit('Mover universo'); };
+  A.setCols = async (uid, n) => {
+    const u = Q.universe(uid); n = Math.max(1, Math.min(64, Math.floor(n))); if (!u) return;
+    const loss = IKE.ops.colsLoss(u, n);
+    if (loss && !(await UI.confirm('Reduzir as colunas para ' + n + ' remove ' + loss + ' slot(s) preenchido(s) no fim das linhas (os personagens continuam na biblioteca). Continuar?', 'Reduzir'))) return false;
+    IKE.ops.applyCols(u, n); IKE.commit('Colunas do universo'); return true;
+  };
+  A.setRows = async (uid, n) => {
+    const u = Q.universe(uid); n = Math.max(1, Math.min(200, Math.floor(n))); if (!u) return;
+    const loss = IKE.ops.rowsLoss(u, n);
+    if (loss && !(await UI.confirm('Reduzir as linhas para ' + n + ' remove ' + loss + ' slot(s) preenchido(s) (os personagens continuam na biblioteca). Continuar?', 'Reduzir'))) return false;
+    IKE.ops.applyRows(u, n);
+    if (ui.sel && !Q.findSlot(ui.sel.uid, ui.sel.sid)) ui.sel = null;
+    IKE.commit('Linhas do universo'); return true;
+  };
+  A.addRow = (uid, afterIdx, len) => {
+    const u = Q.universe(uid); if (!u) return;
+    const row = D.row(len != null ? len : Math.max(1, Q.cols(u)));
+    u.rows.splice(afterIdx == null ? u.rows.length : afterIdx + 1, 0, row);
+    IKE.commit('Adicionar linha');
+  };
+  A.removeRow = async (uid, ri) => {
+    const u = Q.universe(uid); if (!u || u.rows.length <= 1) return UI.toast('O universo precisa de pelo menos uma linha.', 'warn');
+    const row = u.rows[ri]; const n = row.slots.filter((s) => !IKE.ops.isEmpty(s)).length;
+    if (n && !(await UI.confirm('Esta linha tem ' + n + ' slot(s) preenchido(s). Apagar a linha?', 'Apagar'))) return;
+    u.rows.splice(ri, 1);
+    if (ui.sel && !Q.findSlot(ui.sel.uid, ui.sel.sid)) ui.sel = null;
+    IKE.commit('Apagar linha');
+  };
+  /* insere um slot vazio na linha (os restantes da MESMA linha deslocam-se; outras linhas/universos não mudam) */
+  A.insertSlot = (uid, ri, ci) => { const u = Q.universe(uid); if (!u) return; const s = D.slot(); u.rows[ri].slots.splice(ci, 0, s); ui.sel = { uid, sid: s.id }; ui.preview[uid] = s.id; IKE.commit('Adicionar slot'); };
+  A.appendSlotToRow = (uid, ri) => { const u = Q.universe(uid); if (!u) return; A.insertSlot(uid, ri, u.rows[ri].slots.length); };
+  A.deleteSlot = async (uid, sid) => {
+    const f = Q.findSlot(uid, sid); if (!f) return;
+    if (!IKE.ops.isEmpty(f.slot) && !(await UI.confirm('Apagar este slot da grelha? Os slots seguintes da linha avançam uma posição.', 'Apagar'))) return;
+    f.row.slots.splice(f.ci, 1);
+    if (!f.row.slots.length) { if (f.u.rows.length > 1) f.u.rows.splice(f.ri, 1); else f.row.slots.push(D.slot()); }
+    ui.sel = null; IKE.commit('Apagar slot');
+  };
+  A.clearSlot = (uid, sid) => { const f = Q.findSlot(uid, sid); if (!f) return; IKE.ops.clearContent(f.slot); IKE.commit('Limpar slot'); };
+  A.resetSlotGeometry = (uid, sid) => { const f = Q.findSlot(uid, sid); if (!f) return; f.slot.cell = D.cell(); IKE.commit('Repor geometria do slot'); };
+
+  UI.slotMenu = (x, y, uid, sid) => {
+    const f = Q.findSlot(uid, sid); if (!f) return;
+    UI.menu(x, y, [
+      { label: 'Limpar slot (deixar vazio)', run: () => A.clearSlot(uid, sid) },
+      { label: 'Definir como Random', run: () => { IKE.ops.setKind(f.slot, 'random'); IKE.commit('Slot Random'); } },
+      '-',
+      { label: 'Inserir slot antes', run: () => A.insertSlot(uid, f.ri, f.ci) },
+      { label: 'Inserir slot depois', run: () => A.insertSlot(uid, f.ri, f.ci + 1) },
+      { label: 'Apagar slot (remove da grelha)', run: () => A.deleteSlot(uid, sid) },
+      '-',
+      { label: 'Repor geometria da célula', run: () => A.resetSlotGeometry(uid, sid) },
+    ]);
+  };
+
+  /* ================= biblioteca ================= */
+  A.importCharFiles = async (files) => {
+    if (!files.length) return;
+    UI.toast('A analisar ' + files.length + ' ficheiro(s)…', 'ok');
+    let res;
+    try { res = await IKE.Mugen.analyze(files); } catch (e) { return UI.toast('Erro na importação: ' + e.message, 'err'); }
+    const P = IKE.project;
+    res.chars.forEach((c) => {
+      Object.assign(P.assets, c.newAssets);
+      const ch = IKE.lib.upsert(c.entry);
+      IKE.runtime.charFiles[ch.id] = c.runtime;
+      c.warn.forEach((w) => UI.toast(ch.displayName + ': ' + w, 'warn'));
+    });
+    if (res.skipped.length) res.skipped.forEach((m) => UI.toast(m, 'warn'));
+    if (res.chars.length) { UI.toast(res.chars.length + ' personagem(ns) adicionado(s) à biblioteca (não foram colocados em slots).', 'ok'); IKE.commit('Importar personagens'); }
+  };
+  A.addCharManual = async () => {
+    const body = h('div', 'form');
+    const mk = (label, el) => { const l = h('label'); l.appendChild(h('span', '', label)); l.appendChild(el); body.appendChild(l); return el; };
+    const name = mk('Nome a mostrar *', Object.assign(h('input'), { type: 'text', placeholder: 'ex.: Gohan' }));
+    const ref = mk('Referência no select.def *', Object.assign(h('input'), { type: 'text', placeholder: 'ex.: Gohan  ou  chars/Gohan/Gohan.def' }));
+    ref.addEventListener('focus', () => { if (!ref.value) ref.value = name.value.trim().replace(/\s+/g, '_'); });
+    const fSmall = mk('Imagem do slot (PNG/JPG/WebP)', Object.assign(h('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp' }));
+    const fBig = mk('Retrato grande (opcional)', Object.assign(h('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp' }));
+    const fStand = mk('Sprite de apresentação (opcional)', Object.assign(h('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp' }));
+    body.appendChild(h('p', 'hint', 'Sem ficheiros de imagem o personagem fica na biblioteca só com o nome; podes associar imagens depois, no separador "Personagem".'));
+    const ok = await UI.modal('Adicionar personagem manualmente', body, [{ label: 'Cancelar', value: false }, { label: 'Adicionar', value: true, primary: true, validate: () => { if (!name.value.trim() || !ref.value.trim()) { UI.toast('Preenche o nome e a referência.', 'warn'); return false; } return true; } }]);
+    if (!ok) return;
+    try {
+      const assets = { small: null, big: null, stand: null };
+      for (const [k, inp] of [['small', fSmall], ['big', fBig], ['stand', fStand]]) if (inp.files[0]) assets[k] = IKE.addAsset(await IKE.Mugen.fileToAsset(inp.files[0]));
+      IKE.lib.upsert({ ref: ref.value.trim(), name: name.value.trim(), displayName: name.value.trim(), hasFiles: false, missing: false, assets });
+      IKE.commit('Adicionar personagem');
+      UI.toast('Personagem adicionado à biblioteca.', 'ok');
+    } catch (e) { UI.toast(e.message, 'err'); }
+  };
+  A.removeChar = async (id) => {
+    const c = Q.char(id); if (!c) return;
+    const n = Q.usage(id);
+    if (!(await UI.confirm('Remover "' + c.displayName + '" da biblioteca?' + (n ? '\nEstá em ' + n + ' slot(s): esses slots ficarão vazios.' : ''), 'Remover'))) return;
+    IKE.lib.remove(id, true);
+    if (ui.selChar === id) ui.selChar = null;
+    IKE.commit('Remover personagem');
+  };
+
+  /* ================= projeto / ficheiros ================= */
+  const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()); };
+  A.newProject = async () => {
+    if (!(await UI.confirm('Criar um projeto novo? As alterações não guardadas serão perdidas (a biblioteca também é limpa).', 'Novo projeto'))) return;
+    IKE.runtime.charFiles = {};
+    IKE.loadProject(IKE.newProject()); IKE.bus.emit('dirty');
+  };
+  A.saveJson = () => {
+    IKE.download((IKE.safeFileName(IKE.project.meta.name) || 'projeto') + '.ikeselect.json', IKE.serializeProject(), 'application/json');
+    IKE.bus.emit('saved-file'); UI.toast('Projeto guardado em JSON.', 'ok');
+  };
+  A.openJson = async (file) => {
+    try {
+      const p = IKE.normalizeProject(JSON.parse(await readText(file)));
+      IKE.runtime.charFiles = {};
+      IKE.loadProject(p); IKE.bus.emit('dirty');
+      UI.toast('Projeto aberto: ' + p.meta.name + '. As imagens estão incluídas; para extrair outros sprites do SFF, reimporta a pasta do personagem.', 'ok');
+    } catch (e) { UI.toast('Não foi possível abrir o projeto: ' + e.message, 'err'); }
+  };
+  A.importSelectDef = async (file) => {
+    try {
+      const text = await readText(file);
+      if (!(await UI.confirm('Importar "' + file.name + '" substitui os personagens atribuídos aos slots atuais (a biblioteca e a geometria dos slots mantêm-se). Continuar?', 'Importar'))) return;
+      const rep = IKE.Export.importSelectDef(text);
+      IKE.commit('Importar select.def');
+      UI.toast('select.def importado: ' + rep.entries + ' entradas, ' + rep.newLibrary + ' personagem(ns) novo(s) na biblioteca (sem ficheiros: reimporta as pastas para ver as imagens).', 'ok');
+    } catch (e) { UI.toast('select.def: ' + e.message, 'err'); }
+  };
+  A.importLayoutLua = async (file) => {
+    try {
+      const text = await readText(file);
+      const snapshot = IKE.serializeProject();
+      try {
+        const rep = IKE.Export.importLayoutLua(text);
+        IKE.commit('Importar select_layout.lua');
+        if (rep.preservedOnly) UI.toast('Este .lua não usa o esquema "ikemen-select-layout": foi guardado intacto (' + rep.extras + ' entradas) e será reescrito na exportação, mas não alterou a grelha.', 'warn');
+        else UI.toast('select_layout.lua importado: ' + rep.universes + ' universos, ' + rep.slots + ' slots' + (rep.extras ? ', ' + rep.extras + ' chave(s) extra preservada(s)' : '') + '.', 'ok');
+      } catch (e) { const p = JSON.parse(snapshot); Object.assign(IKE.project, p); throw e; }
+    } catch (e) { UI.toast('select_layout.lua: ' + e.message, 'err'); }
+  };
+  A.importSystemDef = async (file) => {
+    try {
+      const info = IKE.Export.readSystemDef(await readText(file));
+      const P = IKE.project;
+      const lines = [];
+      if (info.localcoord) lines.push('localcoord: ' + info.localcoord.join('×'));
+      if (info.columns && info.rows) lines.push('grelha do motor: ' + info.columns + ' colunas × ' + info.rows + ' linhas');
+      if (info.cellSize) lines.push('cell.size: ' + info.cellSize.join('×'));
+      if (info.spacing) lines.push('cell.spacing: ' + info.spacing.join(', '));
+      if (!lines.length) return UI.toast('Não encontrei [Select Info] nem localcoord neste system.def.', 'warn');
+      const ok = await UI.confirm('Valores lidos de ' + file.name + ':\n• ' + lines.join('\n• ') + '\n\nAplicar localcoord e tamanho/espaçamento de célula como valores por omissão dos universos? (As posições individuais dos slots não são alteradas.)', 'Aplicar');
+      P.raw.systemDef = info;
+      if (ok) {
+        if (info.localcoord) { P.meta.localcoordW = info.localcoord[0]; P.meta.localcoordH = info.localcoord[1]; }
+        P.universes.forEach((u) => { if (info.cellSize) { u.cellW = info.cellSize[0]; u.cellH = info.cellSize[1]; } if (info.spacing) { u.spacingX = info.spacing[0]; u.spacingY = info.spacing.length > 1 ? info.spacing[1] : info.spacing[0]; } });
+      }
+      IKE.commit('Importar system.def');
+    } catch (e) { UI.toast('system.def: ' + e.message, 'err'); }
+  };
+  A.exportSelectDef = () => { IKE.download('select.def', IKE.Export.selectDef(), 'text/plain;charset=utf-8'); UI.toast('select.def exportado. ' + (IKE.project.raw.selectDef ? 'Linhas fora das entradas preservadas do original.' : 'Sem original importado: foi gerado um ficheiro mínimo.'), 'ok'); };
+  A.exportLayoutLua = () => {
+    const r = IKE.Export.layoutLua();
+    IKE.download('select_layout.lua', r.text, 'text/plain;charset=utf-8');
+    const n = Object.keys(r.assetNames).length;
+    UI.toast('select_layout.lua exportado.' + (n ? ' Usa imagens personalizadas: exporta o pacote ZIP para levar as ' + n + ' imagem(ns) em select_assets/.' : ''), 'ok');
+  };
+  A.exportPackage = () => { IKE.download('ikemen-select-' + stamp() + '.zip', IKE.Export.buildPackage(), 'application/zip'); UI.toast('Pacote ZIP exportado (select.def, select_layout.lua, projeto JSON e select_assets/).', 'ok'); };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* panels.js — painel de propriedades (esquerda) e biblioteca de personagens (direita). */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+  const Q = IKE.q, ui = IKE.ui, A = () => IKE.Actions, UI = () => IKE.UI, G = IKE.geom;
+  const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+  /* ---------- construtores de campos ---------- */
+  const field = (label, input, cls) => { const l = h('label', 'field ' + (cls || '')); l.appendChild(h('span', '', label)); l.appendChild(input); return l; };
+  function num(get, set, o) {
+    o = o || {};
+    const i = h('input'); i.type = 'number'; i.step = o.step || 1; if (o.min != null) i.min = o.min;
+    const v = get(); i.value = v == null ? '' : IKE.r1(v);
+    if (o.ph != null) i.placeholder = String(Math.round(o.ph * 10) / 10);
+    i.addEventListener('input', () => {
+      if (i.value === '') { if (o.nullable) set(null); else return; }
+      else { const n = Number(i.value); if (!isFinite(n)) return; set(o.min != null ? Math.max(o.min, n) : n); }
+      if (o.live) o.live();
+    });
+    i.addEventListener('change', () => IKE.commitQuiet(o.label || 'Alterar propriedade'));
+    return i;
+  }
+  function sel(options, value, onchange) {
+    const s = h('select');
+    options.forEach(([v, l]) => { const o = h('option', '', l); o.value = v; if (String(v) === String(value)) o.selected = true; s.appendChild(o); });
+    s.addEventListener('change', () => onchange(s.value));
+    return s;
+  }
+  function chk(get, set, live, label) {
+    const i = h('input'); i.type = 'checkbox'; i.checked = !!get();
+    i.addEventListener('change', () => { set(i.checked); if (live) live(); IKE.commitQuiet(label || 'Alterar propriedade'); });
+    return i;
+  }
+  function txt(get, set, live, ph, label) {
+    const i = h('input'); i.type = 'text'; i.value = get() == null ? '' : get(); if (ph) i.placeholder = ph;
+    i.addEventListener('input', () => { set(i.value); if (live) live(); });
+    i.addEventListener('change', () => IKE.commitQuiet(label || 'Alterar texto'));
+    return i;
+  }
+  const btn = (label, fn, cls, title) => { const b = h('button', cls || '', label); if (title) b.title = title; b.onclick = fn; return b; };
+  const row2 = (...c) => { const r = h('div', 'grid2'); c.forEach((x) => r.appendChild(x)); return r; };
+  const hint = (t) => h('p', 'hint', t);
+
+  function section(title, target, body, onReset) {
+    const d = h('div', 'sect' + (ui.target === target ? ' active' : ''));
+    const hd = h('div', 'sect-h');
+    hd.appendChild(h('span', '', title));
+    if (target) {
+      const tb = btn(ui.target === target ? '● a editar no ecrã' : 'editar no ecrã', () => { ui.target = target; IKE.bus.emit('target'); render(); IKE.Scene.refreshUniverse(ui.sel.uid); }, 'mini');
+      hd.appendChild(tb);
+    }
+    if (onReset) hd.appendChild(btn('Repor', onReset, 'mini', 'Volta aos valores automáticos deste elemento'));
+    d.appendChild(hd); d.appendChild(body);
+    return d;
+  }
+
+  /* ---------- origem das imagens ---------- */
+  const SRC_LABEL = { small: 'Retrato pequeno (9000,0)', big: 'Retrato grande (9000,1)', stand: 'Sprite de pé (Action 0)' };
+  function srcControls(f, key) {
+    const s = f.slot, ch = s.kind === 'char' ? Q.char(s.charId) : null;
+    const cur = s[key].src || { type: 'auto' };
+    const opts = [['auto', 'Automático']];
+    let value = 'auto';
+    if (ch) {
+      ['small', 'big', 'stand'].forEach((k) => { if (ch.assets[k]) { opts.push(['char:' + k, SRC_LABEL[k]]); if (cur.type === 'asset' && cur.assetId === ch.assets[k]) value = 'char:' + k; } });
+      (ch.extraAssets || []).forEach((id) => { const a = Q.asset(id); if (a) { opts.push(['asset:' + id, a.name]); if (cur.type === 'asset' && cur.assetId === id) value = 'asset:' + id; } });
+    }
+    if (cur.type === 'asset' && value === 'auto') {
+      const a = Q.asset(cur.assetId);
+      opts.push(['cur', a ? 'Personalizada: ' + a.name : 'Em falta' + (cur.sff ? ' (SFF ' + cur.sff.group + ',' + cur.sff.index + ')' : cur.file ? ' (' + cur.file + ')' : '')]); value = 'cur';
+    }
+    const apply = (assetId) => {
+      const a = Q.asset(assetId);
+      s[key].src = { type: 'asset', assetId }; if (a && a.sff) s[key].src.sff = a.sff;
+      IKE.commit('Origem da imagem');
+    };
+    const sl = sel(opts, value, (v) => {
+      if (v === 'auto') { s[key].src = { type: 'auto' }; IKE.commit('Origem da imagem'); }
+      else if (v.startsWith('char:')) apply(ch.assets[v.slice(5)]);
+      else if (v.startsWith('asset:')) apply(v.slice(6));
+    });
+    const wrap = h('div');
+    wrap.appendChild(field('Origem', sl));
+    const br = h('div', 'btnrow');
+    br.appendChild(btn('Substituir imagem…', async () => {
+      const inp = document.getElementById('in-img'); inp.value = '';
+      inp.onchange = async () => {
+        if (!inp.files[0]) return;
+        try {
+          const a = await IKE.Mugen.fileToAsset(inp.files[0]); const id = IKE.addAsset(a);
+          if (ch) ch.extraAssets.push(id);
+          s[key].src = { type: 'asset', assetId: id }; IKE.commit('Substituir imagem');
+        } catch (e) { UI().toast(e.message, 'err'); }
+      };
+      inp.click();
+    }, '', 'PNG, JPG, JPEG ou WebP'));
+    if (ch) br.appendChild(btn('Escolher do SFF…', async () => {
+      const a = await spriteBrowser(ch.id); if (!a) return;
+      const id = IKE.addAsset(a); ch.extraAssets.push(id);
+      s[key].src = { type: 'asset', assetId: id, sff: a.sff }; IKE.commit('Sprite do SFF');
+    }, '', 'Navega pelos sprites do .sff do personagem'));
+    wrap.appendChild(br);
+    return wrap;
+  }
+
+  /* ---------- navegador de sprites do SFF ---------- */
+  async function spriteBrowser(charId) {
+    let sff;
+    try { sff = await IKE.Mugen.openSff(charId); } catch (e) { UI().toast(e.message, 'err'); return null; }
+    const body = h('div', 'sprbrowser');
+    const groups = sff.groups();
+    const gsel = sel(groups.map((gp) => [gp, 'Grupo ' + gp + ' (' + sff.sprites.filter((s) => s.group === gp).length + ')']), groups.includes(9000) ? 9000 : groups[0], () => load());
+    body.appendChild(field('Grupo', gsel));
+    const info = h('p', 'hint', 'Clica num sprite para o selecionar (duplo clique para usar). Convenção MUGEN: 9000,0 = retrato pequeno; 9000,1 = retrato grande; 0,0 / 5000,0 = sprite de pé.');
+    body.appendChild(info);
+    const grid = h('div', 'sprgrid'); body.appendChild(grid);
+    let picked = null, token = 0;
+    async function load() {
+      const my = ++token; grid.textContent = '';
+      const list = sff.sprites.filter((s) => s.group === +gsel.value).slice(0, 240);
+      for (const s of list) {
+        if (my !== token || !body.isConnected) return;
+        const cell = h('button', 'sprcell'); cell.title = s.group + ',' + s.index;
+        const c = document.createElement('canvas');
+        try {
+          const r = await sff.render(s);
+          const k = Math.min(1, 80 / Math.max(r.w, r.h, 1));
+          const t = document.createElement('canvas'); t.width = r.w; t.height = r.h; t.getContext('2d').putImageData(new ImageData(r.rgba, r.w, r.h), 0, 0);
+          c.width = Math.max(1, Math.round(r.w * k)); c.height = Math.max(1, Math.round(r.h * k)); const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(t, 0, 0, c.width, c.height);
+        } catch (e) { c.width = 40; c.height = 40; c.getContext('2d').fillText('×', 16, 24); cell.title += ' — ' + e.message; }
+        cell.appendChild(c); cell.appendChild(h('span', '', s.group + ',' + s.index));
+        cell.onclick = () => { grid.querySelectorAll('.sprcell.on').forEach((x) => x.classList.remove('on')); cell.classList.add('on'); picked = s; };
+        cell.ondblclick = () => { picked = s; const m = body.closest('.modal'); if (m) m.querySelector('.modal-f .primary').click(); };
+        grid.appendChild(cell);
+      }
+    }
+    setTimeout(load, 30);
+    const ok = await UI().modal('Sprites do SFF', body, [{ label: 'Cancelar', value: false }, { label: 'Usar selecionado', value: true, primary: true, validate: () => { if (!picked) { UI().toast('Seleciona um sprite.', 'warn'); return false; } return true; } }], { wide: true });
+    token++;
+    if (!ok || !picked) return null;
+    try { return await IKE.Mugen.spriteToAsset(sff, picked.group, picked.index, IKE.stripExt(Q.char(charId).sffFile || 'sprite')); } catch (e) { UI().toast(e.message, 'err'); return null; }
+  }
+
+  /* ================= separador SLOT ================= */
+  function slotTab(body) {
+    const f = Q.selected();
+    if (!f) { body.appendChild(hint('Seleciona um slot na área central para editar as suas propriedades. Os campos vazios são "automáticos" e mostram o valor calculado.')); return; }
+    const { u, ri, ci, slot: s } = f;
+    const live = () => IKE.Scene.refreshUniverse(u.id);
+    body.appendChild(h('div', 'crumb', u.name + ' · linha ' + (ri + 1) + ' · coluna ' + (ci + 1) + ' · slot #' + Q.slotIndex(u, ri, ci)));
+    const acts = h('div', 'btnrow');
+    acts.append(
+      btn('Limpar', () => A().clearSlot(u.id, s.id), '', 'Deixa o slot vazio (mantém a posição na grelha)'),
+      btn('Apagar slot', () => A().deleteSlot(u.id, s.id), 'danger', 'Remove o slot da linha'),
+      btn('+ Antes', () => A().insertSlot(u.id, ri, ci)),
+      btn('+ Depois', () => A().insertSlot(u.id, ri, ci + 1)),
+    );
+    body.appendChild(acts);
+
+    const lib = IKE.project.library.slice().sort((a, b) => (a.displayName || a.ref).localeCompare(b.displayName || b.ref));
+    body.appendChild(field('Tipo', sel([['char', 'Personagem'], ['random', 'Random (?)'], ['empty', 'Vazio']], s.kind, (v) => {
+      if (v === 'char' && !s.charId) { if (!lib.length) return UI().toast('A biblioteca está vazia: adiciona um personagem primeiro.', 'warn'); IKE.ops.assignChar(s, lib[0].id); } else IKE.ops.setKind(s, v);
+      IKE.commit('Tipo de slot');
+    })));
+    if (s.kind === 'char') {
+      body.appendChild(field('Personagem', sel(lib.map((c) => [c.id, (c.displayName || c.ref) + (c.missing ? ' ⚠' : '')]), s.charId, (v) => { IKE.ops.assignChar(s, v); IKE.commit('Trocar personagem'); })));
+      body.appendChild(field('Parâmetros select.def', txt(() => s.entry.rest, (v) => { s.entry.rest = v; }, null, 'ex.: stages/x.def, order=1, music=…', 'Parâmetros do select.def')));
+    }
+    if (s.kind === 'empty') { body.appendChild(hint('Slot vazio. Arrasta um personagem da biblioteca para aqui, ou escolhe o tipo acima. A célula (posição/tamanho) pode ser editada mesmo vazia.')); }
+
+    /* --- célula --- */
+    const cr = G.cellRect(u, ri, ci, s);
+    const cb = h('div');
+    cb.appendChild(row2(field('X (desloc.)', num(() => s.cell.dx, (v) => { s.cell.dx = v; }, { live, label: 'Célula X' })), field('Y (desloc.)', num(() => s.cell.dy, (v) => { s.cell.dy = v; }, { live, label: 'Célula Y' }))));
+    cb.appendChild(row2(field('Largura', num(() => s.cell.w, (v) => { s.cell.w = v; }, { live, nullable: true, min: 1, ph: u.cellW, label: 'Célula largura' })), field('Altura', num(() => s.cell.h, (v) => { s.cell.h = v; }, { live, nullable: true, min: 1, ph: u.cellH, label: 'Célula altura' }))));
+    cb.appendChild(row2(field('Tamanho %', num(() => s.cell.scale, (v) => { s.cell.scale = v; }, { live, min: 1, label: 'Célula tamanho' })), field('Espaçamento interno', num(() => s.cell.pad, (v) => { s.cell.pad = v; }, { live, min: 0, label: 'Célula espaçamento' }))));
+    cb.appendChild(row2(field('Alinhar H', sel([['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']], s.cell.alignH, (v) => { s.cell.alignH = v; live(); IKE.commitQuiet('Alinhamento'); })), field('Alinhar V', sel([['top', 'Topo'], ['middle', 'Meio'], ['bottom', 'Base']], s.cell.alignV, (v) => { s.cell.alignV = v; live(); IKE.commitQuiet('Alinhamento'); }))));
+    cb.appendChild(hint('Retângulo atual: ' + Math.round(cr.x) + ',' + Math.round(cr.y) + ' · ' + Math.round(cr.w) + '×' + Math.round(cr.h) + ' (relativo ao universo). O espaçamento entre slots é do universo.'));
+    body.appendChild(section('Célula', 'cell', cb, () => { s.cell = IKE.defaults.cell(); IKE.commit('Repor célula'); }));
+
+    if (s.kind !== 'char') return;
+    const asI = Q.imageAsset(s), ir = G.imageRect(cr, s, asI);
+    /* --- imagem do slot --- */
+    const ib = h('div');
+    ib.appendChild(field('Visível', chk(() => s.image.visible, (v) => { s.image.visible = v; }, live, 'Imagem visível'), 'inline'));
+    ib.appendChild(srcControls(f, 'image'));
+    ib.appendChild(row2(field('X (desloc.)', num(() => s.image.dx, (v) => { s.image.dx = v; }, { live, label: 'Imagem X' })), field('Y (desloc.)', num(() => s.image.dy, (v) => { s.image.dy = v; }, { live, label: 'Imagem Y' }))));
+    ib.appendChild(row2(field('Largura', num(() => s.image.w, (v) => { s.image.w = v; }, { live, nullable: true, min: 1, ph: ir.w / (s.image.scale / 100), label: 'Imagem largura' })), field('Altura', num(() => s.image.h, (v) => { s.image.h = v; }, { live, nullable: true, min: 1, ph: ir.h / (s.image.scale / 100), label: 'Imagem altura' }))));
+    ib.appendChild(row2(field('Tamanho %', num(() => s.image.scale, (v) => { s.image.scale = v; }, { live, min: 1, label: 'Imagem tamanho' })), field('Ajuste', sel([['contain', 'Conter'], ['cover', 'Cobrir'], ['stretch', 'Esticar'], ['none', 'Tamanho natural']], s.image.fit, (v) => { s.image.fit = v; live(); IKE.commitQuiet('Ajuste da imagem'); }))));
+    ib.appendChild(hint(asI ? 'Imagem original: ' + asI.w + '×' + asI.h + ' px.' : 'Sem imagem para este personagem.'));
+    body.appendChild(section('Imagem do slot', 'image', ib, () => { s.image = IKE.defaults.image(); IKE.commit('Repor imagem'); }));
+
+    /* --- nome --- */
+    const nb = h('div');
+    const cont = s.name.where === 'slot' ? cr : G.faceRect(u), nbx = G.nameBox(s, cont);
+    nb.appendChild(field('Visível', chk(() => s.name.visible, (v) => { s.name.visible = v; }, live, 'Nome visível'), 'inline'));
+    nb.appendChild(field('Texto', txt(() => s.name.text, (v) => { s.name.text = v === '' ? null : v; }, live, Q.displayName({ ...s, name: { ...s.name, text: null } }) || 'nome', 'Texto do nome')));
+    nb.appendChild(field('Mostrar em', sel([['face', 'Janela de apresentação'], ['slot', 'Dentro do slot']], s.name.where, (v) => { s.name.where = v; s.name.x = null; s.name.y = null; s.name.size = null; IKE.commit('Local do nome'); })));
+    nb.appendChild(row2(field('X', num(() => s.name.x, (v) => { s.name.x = v; }, { live, nullable: true, ph: nbx.ax, label: 'Nome X' })), field('Y', num(() => s.name.y, (v) => { s.name.y = v; }, { live, nullable: true, ph: nbx.ay, label: 'Nome Y' }))));
+    nb.appendChild(row2(field('Tamanho (px)', num(() => s.name.size, (v) => { s.name.size = v; }, { live, nullable: true, min: 4, ph: nbx.size, label: 'Nome tamanho' })), field('Alinhar', sel([['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']], s.name.align, (v) => { s.name.align = v; live(); IKE.commitQuiet('Alinhamento do nome'); }))));
+    const cl = h('input'); cl.type = 'color'; cl.value = s.name.color; cl.oninput = () => { s.name.color = cl.value; live(); }; cl.onchange = () => IKE.commitQuiet('Cor do nome');
+    nb.appendChild(row2(field('Cor', cl), field('Negrito', chk(() => s.name.bold, (v) => { s.name.bold = v; }, live, 'Negrito'), 'inline')));
+    nb.appendChild(hint('Posição relativa ' + (s.name.where === 'slot' ? 'à célula.' : 'à janela de apresentação do universo.')));
+    body.appendChild(section('Nome', 'name', nb, () => { s.name = IKE.defaults.name(); IKE.commit('Repor nome'); }));
+
+    /* --- sprite de apresentação --- */
+    const asS = Q.spriteAsset(s);
+    const sb = h('div');
+    if (!u.face.show) sb.appendChild(hint('A janela de apresentação deste universo está escondida (separador Universo).'));
+    const fr = G.faceRect(u), sr = G.spriteRect(fr, s, asS);
+    sb.appendChild(field('Visível', chk(() => s.sprite.visible, (v) => { s.sprite.visible = v; }, live, 'Sprite visível'), 'inline'));
+    sb.appendChild(srcControls(f, 'sprite'));
+    sb.appendChild(row2(field('X', num(() => s.sprite.x, (v) => { s.sprite.x = v; }, { live, nullable: true, ph: sr.x, label: 'Sprite X' })), field('Y', num(() => s.sprite.y, (v) => { s.sprite.y = v; }, { live, nullable: true, ph: sr.y, label: 'Sprite Y' }))));
+    sb.appendChild(row2(field('Largura', num(() => s.sprite.w, (v) => { s.sprite.w = v; }, { live, nullable: true, min: 1, ph: sr.w / (s.sprite.scale / 100), label: 'Sprite largura' })), field('Altura', num(() => s.sprite.h, (v) => { s.sprite.h = v; }, { live, nullable: true, min: 1, ph: sr.h / (s.sprite.scale / 100), label: 'Sprite altura' }))));
+    sb.appendChild(row2(field('Tamanho %', num(() => s.sprite.scale, (v) => { s.sprite.scale = v; }, { live, min: 1, label: 'Sprite tamanho' })), field('Espelhar', chk(() => s.sprite.flip, (v) => { s.sprite.flip = v; }, live, 'Espelhar sprite'), 'inline')));
+    sb.appendChild(hint(asS ? 'Imagem original: ' + asS.w + '×' + asS.h + ' px. Posição relativa à janela de apresentação.' : 'Sem imagem para o sprite.'));
+    body.appendChild(section('Sprite de apresentação', 'sprite', sb, () => { s.sprite = IKE.defaults.sprite(); IKE.commit('Repor sprite'); }));
+  }
+
+  /* ================= separador UNIVERSO ================= */
+  function universeTab(body) {
+    const u = Q.universe(ui.selUniverse) || IKE.project.universes[0];
+    if (!u) return;
+    const live = () => IKE.Scene.renderAll();
+    body.appendChild(field('Nome', txt(() => u.name, (v) => { u.name = v; }, () => IKE.Scene.refreshUniverse(u.id), 'Universo', 'Renomear universo')));
+    const g1 = h('div', 'sect'); g1.appendChild(h('div', 'sect-h', 'Grelha'));
+    const cols = num(() => Q.cols(u), () => {}, { min: 1 }), rows = num(() => u.rows.length, () => {}, { min: 1 });
+    cols.onchange = async () => { const ok = await A().setCols(u.id, Number(cols.value)); if (ok === false) render(); };
+    rows.onchange = async () => { const ok = await A().setRows(u.id, Number(rows.value)); if (ok === false) render(); };
+    g1.appendChild(row2(field('Colunas', cols), field('Linhas', rows)));
+    g1.appendChild(hint('Colunas/linhas aplicam-se a todas as linhas deste universo. Para uma linha com mais slots (ex.: 9), seleciona um slot dessa linha e usa "+ Slot na linha".'));
+    const f = Q.selected(), inU = f && f.u.id === u.id;
+    const br = h('div', 'btnrow');
+    br.append(
+      btn('+ Linha no fim', () => A().addRow(u.id)),
+      btn('+ Linha após seleção', () => A().addRow(u.id, f.ri), '', 'Insere uma linha vazia depois da linha do slot selecionado'),
+      btn('Apagar linha da seleção', () => A().removeRow(u.id, f.ri), 'danger'),
+      btn('+ Slot na linha da seleção', () => A().appendSlotToRow(u.id, f.ri)),
+    );
+    if (!inU) [...br.children].slice(1).forEach((b) => { b.disabled = true; b.title = 'Seleciona primeiro um slot deste universo'; });
+    g1.appendChild(br);
+    body.appendChild(g1);
+
+    const g2 = h('div', 'sect'); g2.appendChild(h('div', 'sect-h', 'Célula e espaçamento (valores base)'));
+    g2.appendChild(row2(field('Largura', num(() => u.cellW, (v) => { u.cellW = v; }, { live, min: 1, label: 'Largura da célula' })), field('Altura', num(() => u.cellH, (v) => { u.cellH = v; }, { live, min: 1, label: 'Altura da célula' }))));
+    g2.appendChild(row2(field('Espaçamento X', num(() => u.spacingX, (v) => { u.spacingX = v; }, { live, label: 'Espaçamento X' })), field('Espaçamento Y', num(() => u.spacingY, (v) => { u.spacingY = v; }, { live, label: 'Espaçamento Y' }))));
+    g2.appendChild(field('Deslocamento X do universo', num(() => u.offsetX, (v) => { u.offsetX = v; }, { live, label: 'Deslocamento do universo' })));
+    g2.appendChild(hint('Slots com tamanho/posição próprios (separador Slot) não são afetados por estes valores.'));
+    body.appendChild(g2);
+
+    const fr = G.faceRect(u);
+    const g3 = h('div', 'sect'); g3.appendChild(h('div', 'sect-h', 'Janela de apresentação (face)'));
+    g3.appendChild(field('Mostrar', chk(() => u.face.show, (v) => { u.face.show = v; }, live, 'Mostrar face'), 'inline'));
+    g3.appendChild(row2(field('X', num(() => u.face.x, (v) => { u.face.x = v; }, { live, nullable: true, ph: fr.x, label: 'Face X' })), field('Y', num(() => u.face.y, (v) => { u.face.y = v; }, { live, nullable: true, ph: fr.y, label: 'Face Y' }))));
+    g3.appendChild(row2(field('Largura', num(() => u.face.w, (v) => { u.face.w = v; }, { live, nullable: true, min: 20, ph: fr.w, label: 'Face largura' })), field('Altura', num(() => u.face.h, (v) => { u.face.h = v; }, { live, nullable: true, min: 20, ph: fr.h, label: 'Face altura' }))));
+    g3.appendChild(field('Cortar o que sai da janela', chk(() => u.face.clip, (v) => { u.face.clip = v; }, live, 'Cortar face'), 'inline'));
+    g3.appendChild(hint('Mostra o sprite e o nome do slot selecionado deste universo.'));
+    body.appendChild(g3);
+
+    const ac = h('div', 'btnrow');
+    ac.append(btn('↑ Subir', () => A().moveUniverse(u.id, -1)), btn('↓ Descer', () => A().moveUniverse(u.id, 1)), btn('Duplicar', () => A().duplicateUniverse(u.id)), btn('Apagar universo', () => A().deleteUniverse(u.id), 'danger'));
+    body.appendChild(ac);
+  }
+
+  /* ================= separador PERSONAGEM (biblioteca) ================= */
+  function charTab(body) {
+    const c = Q.char(ui.selChar);
+    if (!c) { body.appendChild(hint('Clica num personagem da biblioteca (direita) para editar os seus dados e imagens.')); return; }
+    const live = () => IKE.Scene.renderAll();
+    body.appendChild(h('div', 'crumb', 'Biblioteca · usado em ' + Q.usage(c.id) + ' slot(s)' + (c.missing ? ' · ⚠ sem ficheiros' : '')));
+    body.appendChild(field('Nome a mostrar', txt(() => c.displayName, (v) => { c.displayName = v; }, live, '', 'Nome do personagem')));
+    body.appendChild(field('Referência no select.def', txt(() => c.ref, (v) => { c.ref = v; }, null, '', 'Referência do personagem')));
+    body.appendChild(hint(c.folder ? 'Pasta: ' + c.folder + ' · def: ' + (c.defFile || '—') + ' · sff: ' + (c.sffFile || '—') : 'Adicionado manualmente ou importado do select.def.'));
+    const sec = h('div', 'sect'); sec.appendChild(h('div', 'sect-h', 'Imagens do personagem'));
+    ['small', 'big', 'stand'].forEach((k) => {
+      const a = Q.asset(c.assets[k]);
+      const r = h('div', 'assetrow');
+      const th = h('div', 'thumb'); if (a) { const i = h('img'); i.src = a.dataUrl; th.appendChild(i); } r.appendChild(th);
+      const mid = h('div', 'grow'); mid.appendChild(h('div', 'lbl', SRC_LABEL[k])); mid.appendChild(h('div', 'muted', a ? a.w + '×' + a.h + ' · ' + a.name : 'não definida'));
+      r.appendChild(mid);
+      const bb = h('div', 'btnrow col');
+      bb.appendChild(btn('Ficheiro…', () => {
+        const inp = document.getElementById('in-img'); inp.value = '';
+        inp.onchange = async () => { if (!inp.files[0]) return; try { c.assets[k] = IKE.addAsset(await IKE.Mugen.fileToAsset(inp.files[0])); IKE.commit('Substituir imagem do personagem'); } catch (e) { UI().toast(e.message, 'err'); } };
+        inp.click();
+      }, 'mini'));
+      bb.appendChild(btn('SFF…', async () => { const na = await spriteBrowser(c.id); if (na) { c.assets[k] = IKE.addAsset(na); IKE.commit('Sprite do SFF'); } }, 'mini'));
+      if (a) bb.appendChild(btn('Limpar', () => { c.assets[k] = null; IKE.commit('Limpar imagem do personagem'); }, 'mini'));
+      r.appendChild(bb); sec.appendChild(r);
+    });
+    sec.appendChild(hint('Estas são as imagens "automáticas" usadas por todos os slots com este personagem (a menos que o slot defina as suas próprias).'));
+    body.appendChild(sec);
+    const ac = h('div', 'btnrow');
+    const f = Q.selected();
+    ac.append(btn('Colocar no slot selecionado', () => { if (!f) return UI().toast('Seleciona primeiro um slot.', 'warn'); IKE.ops.assignChar(f.slot, c.id); IKE.commit('Atribuir personagem'); }, 'primary'), btn('Remover da biblioteca', () => A().removeChar(c.id), 'danger'));
+    body.appendChild(ac);
+  }
+
+  /* ================= separador PROJETO ================= */
+  function projectTab(body) {
+    const P = IKE.project, live = () => IKE.Scene.renderAll();
+    body.appendChild(field('Nome do projeto', txt(() => P.meta.name, (v) => { P.meta.name = v; }, null, '', 'Nome do projeto')));
+    const g = h('div', 'sect'); g.appendChild(h('div', 'sect-h', 'Ecrã e disposição'));
+    g.appendChild(row2(field('localcoord L', num(() => P.meta.localcoordW, (v) => { P.meta.localcoordW = v; }, { live, min: 1, label: 'localcoord' })), field('localcoord A', num(() => P.meta.localcoordH, (v) => { P.meta.localcoordH = v; }, { live, min: 1, label: 'localcoord' }))));
+    g.appendChild(row2(field('Origem X', num(() => P.meta.originX, (v) => { P.meta.originX = v; }, { live, label: 'Origem' })), field('Origem Y', num(() => P.meta.originY, (v) => { P.meta.originY = v; }, { live, label: 'Origem' }))));
+    g.appendChild(field('Espaço entre universos', num(() => P.meta.universeGap, (v) => { P.meta.universeGap = v; }, { live, min: 0, label: 'Espaço entre universos' })));
+    body.appendChild(g);
+    const ul = h('div', 'sect'); const uh = h('div', 'sect-h'); uh.appendChild(h('span', '', 'Universos')); uh.appendChild(btn('+ Universo', () => A().addUniverse(), 'mini')); ul.appendChild(uh);
+    P.universes.forEach((u, i) => {
+      const r = h('div', 'urow' + (u.id === ui.selUniverse ? ' on' : ''));
+      const nm = h('button', 'unm', (i + 1) + '. ' + u.name + '  (' + Q.cols(u) + '×' + u.rows.length + ')'); nm.onclick = () => IKE.Scene.selectUniverse(u.id);
+      r.appendChild(nm);
+      r.appendChild(btn('↑', () => A().moveUniverse(u.id, -1), 'icon', 'Subir')); r.appendChild(btn('↓', () => A().moveUniverse(u.id, 1), 'icon', 'Descer')); r.appendChild(btn('✕', () => A().deleteUniverse(u.id), 'icon danger', 'Apagar'));
+      ul.appendChild(r);
+    });
+    body.appendChild(ul);
+    const pr = h('div', 'sect'); pr.appendChild(h('div', 'sect-h', 'Dados importados (preservados)'));
+    const sd = P.raw.selectDef, lu = P.raw.layoutLua, sy = P.raw.systemDef;
+    pr.appendChild(h('p', 'muted', 'select.def original: ' + (sd ? sd.text.split(/\r?\n/).length + ' linhas guardadas — só as entradas de [Characters] são reescritas.' : 'nenhum (será gerado um ficheiro mínimo).')));
+    pr.appendChild(h('p', 'muted', 'select_layout.lua: ' + (lu ? (lu.extra ? lu.extra.length : 0) + ' chave(s) desconhecida(s) preservada(s).' : 'nenhum importado.')));
+    pr.appendChild(h('p', 'muted', 'system.def: ' + (sy ? 'lido (' + [sy.columns && sy.columns + '×' + sy.rows, sy.cellSize && 'cell ' + sy.cellSize.join('×')].filter(Boolean).join(', ') + ').' : 'não importado.')));
+    const bb = h('div', 'btnrow');
+    if (sd) bb.appendChild(btn('Esquecer select.def original', () => { P.raw.selectDef = null; IKE.commit('Esquecer select.def'); }, 'mini'));
+    pr.appendChild(bb);
+    body.appendChild(pr);
+    body.appendChild(btn('Estado de integração com o Ikemen GO…', () => IKE.App.showIntegration(), 'wide'));
+  }
+
+  /* ================= render do painel ================= */
+  const TABS = [['slot', 'Slot'], ['universe', 'Universo'], ['char', 'Personagem'], ['project', 'Projeto']];
+  function render() {
+    const tabs = document.getElementById('tabs'), body = document.getElementById('props-body');
+    const scroll = body.scrollTop;
+    tabs.textContent = '';
+    TABS.forEach(([k, l]) => { const b = h('button', 'tab' + (ui.tab === k ? ' on' : ''), l); b.onclick = () => { ui.tab = k; render(); }; tabs.appendChild(b); });
+    body.textContent = '';
+    ({ slot: slotTab, universe: universeTab, char: charTab, project: projectTab })[ui.tab](body);
+    body.scrollTop = scroll;
+  }
+
+  /* ================= biblioteca ================= */
+  let query = '';
+  function renderLibrary() {
+    const box = document.getElementById('lib-list');
+    box.textContent = '';
+    const mkItem = (kind, label, sub, payload, thumbEl, cls) => {
+      const it = h('div', 'lib-item ' + (cls || '')); it.draggable = true;
+      const th = h('div', 'thumb'); if (thumbEl) th.appendChild(thumbEl); it.appendChild(th);
+      const tx = h('div', 'grow'); tx.appendChild(h('div', 'lbl', label)); if (sub) tx.appendChild(h('div', 'muted', sub)); it.appendChild(tx);
+      it.addEventListener('dragstart', (e) => { e.dataTransfer.setData('application/x-ike-item', JSON.stringify(payload)); e.dataTransfer.effectAllowed = 'copy'; if (thumbEl && thumbEl.tagName === 'IMG') e.dataTransfer.setDragImage(thumbEl, 10, 10); });
+      return it;
+    };
+    const q = h('div', 'lib-special');
+    const rq = h('div', 'qm', '?'); q.appendChild(mkItem('random', 'Random', 'slot aleatório', { type: 'random' }, rq, 'special'));
+    q.appendChild(mkItem('empty', 'Vazio', 'esvaziar slot', { type: 'empty' }, null, 'special'));
+    box.appendChild(q);
+    const L = IKE.project.library.filter((c) => !query || (c.displayName + ' ' + c.name + ' ' + c.ref).toLowerCase().includes(query)).sort((a, b) => (a.displayName || a.ref).localeCompare(b.displayName || b.ref, undefined, { sensitivity: 'base' }));
+    document.getElementById('lib-count').textContent = IKE.project.library.length ? L.length + '/' + IKE.project.library.length : '';
+    if (!L.length) box.appendChild(h('p', 'hint pad', IKE.project.library.length ? 'Nenhum resultado.' : 'A biblioteca está vazia. Importa a pasta de um personagem MUGEN, ficheiros soltos, ou adiciona manualmente. Os personagens só entram nos slots quando os arrastares.'));
+    L.forEach((c) => {
+      const a = Q.asset(c.assets.small) || Q.asset(c.assets.big) || Q.asset(c.assets.stand);
+      let th = null; if (a) { th = h('img'); th.src = a.dataUrl; th.draggable = false; }
+      const n = Q.usage(c.id);
+      const it = mkItem('char', c.displayName || c.ref, (c.missing ? '⚠ sem ficheiros · ' : '') + c.ref + (n ? ' · em ' + n + ' slot' + (n > 1 ? 's' : '') : ''), { type: 'char', id: c.id }, th, ui.selChar === c.id ? 'on' : '');
+      it.onclick = () => { ui.selChar = c.id; ui.tab = 'char'; render(); renderLibrary(); };
+      const x = btn('✕', (e) => { e.stopPropagation(); A().removeChar(c.id); }, 'icon danger', 'Remover da biblioteca'); it.appendChild(x);
+      box.appendChild(it);
+    });
+  }
+
+  function init() {
+    document.getElementById('lib-search').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); renderLibrary(); });
+    const refresh = () => { render(); renderLibrary(); };
+    IKE.bus.on('change', refresh);
+    IKE.bus.on('select', render);
+    refresh();
+  }
+  IKE.Panels = { init, render, renderLibrary };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* app.js — arranque: barra superior, barra da cena, atalhos, autoguardado (IndexedDB) e diálogo de integração. */
+(function (g) {
+  'use strict';
+  const IKE = (g.IKE = g.IKE || {});
+  const ui = IKE.ui, A = () => IKE.Actions;
+  const $ = (id) => document.getElementById(id);
+  const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+  /* ---------- autoguardado (IndexedDB; suporta projetos grandes com imagens) ---------- */
+  const Store = (function () {
+    const open = () => new Promise((res, rej) => { const r = indexedDB.open('ike-select-editor', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const tx = db.transaction('kv', mode); const rq = fn(tx.objectStore('kv')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); }); };
+    return { save: (v) => run('readwrite', (s) => s.put(v, 'autosave')), load: () => run('readonly', (s) => s.get('autosave')) };
+  })();
+  let timer = null;
+  function scheduleSave() {
+    $('save-state').textContent = 'a guardar…';
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try { await Store.save({ at: Date.now(), json: IKE.serializeProject() }); const d = new Date(); $('save-state').textContent = 'autoguardado ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+      catch (e) { $('save-state').textContent = '⚠ autoguardado falhou — usa "Guardar JSON"'; }
+    }, 1200);
+  }
+
+  /* ---------- estado dos botões ---------- */
+  function syncToolbar() {
+    $('b-undo').disabled = !IKE.history.canUndo(); $('b-redo').disabled = !IKE.history.canRedo();
+    $('t-move').classList.toggle('on', ui.tool === 'move'); $('t-edit').classList.toggle('on', ui.tool === 'edit');
+    document.querySelectorAll('[data-target]').forEach((b) => b.classList.toggle('on', b.dataset.target === ui.target));
+    $('zoom-range').value = Math.round(ui.zoom * 100); $('zoom-label').textContent = Math.round(ui.zoom * 100) + '%';
+    $('o-pix').checked = ui.pixelated; $('o-idx').checked = ui.showIndex;
+  }
+
+  /* ---------- integração (honestidade sobre o que funciona onde) ---------- */
+  const ROWS = [
+    ['Lista de personagens por slot / ordem', 'sim', 'select.def', 'O motor lê a ordem (grelha única).'],
+    ['Slots Random e vazios', 'sim', 'select.def', 'randomselect / empty — nativo.'],
+    ['Parâmetros por personagem (stage, order, music…)', 'sim', 'select.def', 'Preservados tal como estão (campo de texto).'],
+    ['Universos (nome, ordem, tamanho)', 'sim', 'parcial', 'select.def: só comentários ;@universe + células "empty" de preenchimento. O motor vê UMA grelha. Estrutura completa vai para o .lua.'],
+    ['Linhas com nº diferente de slots', 'sim', 'parcial', 'Preenchidas com "empty" até à largura máxima (ver ;@ike-grid).'],
+    ['Posição/tamanho individual de cada célula', 'sim', 'select_layout.lua', 'O motor só tem cell.size / cell.spacing globais no system.def. Requer implementação no motor.'],
+    ['Imagem do slot (origem, X/Y, L/A, ajuste)', 'sim', 'select_layout.lua', 'O motor usa portrait.spr (9000,0) com escala global. Requer implementação no motor.'],
+    ['Nome (posição, tamanho, cor)', 'sim', 'select_layout.lua', 'O motor usa p1.name.* globais. Requer implementação no motor.'],
+    ['Sprite de apresentação (posição, tamanho)', 'sim', 'select_layout.lua', 'O motor usa p1.face.* globais. Requer implementação no motor.'],
+    ['Imagens personalizadas (PNG/JPG/WebP)', 'sim', 'ZIP / .lua', 'Exportadas em select_assets/ no pacote ZIP; o motor não as carrega ainda.'],
+    ['Leitura de .sff v1 (retratos)', 'sim', '—', 'Só no editor (pré-visualização). v2: RLE5/LZ5/PNG8 não suportados.'],
+  ];
+  function showIntegration() {
+    const body = h('div');
+    body.appendChild(h('p', 'hint', 'O Ikemen GO ainda NÃO lê o select_layout.lua. Hoje o que o motor aproveita é o select.def (ordem dos personagens). O resto é pré-visualizado e exportado, mas depende de implementação futura no motor.'));
+    const t = h('table', 'itable');
+    t.innerHTML = '<thead><tr><th>Funcionalidade</th><th>No editor</th><th>Exportado em</th><th>No motor / notas</th></tr></thead>';
+    const tb = h('tbody');
+    ROWS.forEach((r) => {
+      const tr = h('tr');
+      tr.appendChild(h('td', '', r[0])); tr.appendChild(h('td', 'ok', '✔ funciona'));
+      tr.appendChild(h('td', r[2] === 'select.def' ? 'ok' : 'warn', r[2]));
+      const n = h('td', r[2] === 'select.def' ? 'ok' : 'bad', (r[2] === 'select.def' ? '✔ ' : r[2] === '—' ? '' : '✘ ') + r[3]); tr.appendChild(n);
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); body.appendChild(t);
+    IKE.UI.modal('Estado de integração com o Ikemen GO', body, [{ label: 'Fechar', value: null, primary: true }], { wide: true });
+  }
+
+  /* ---------- menus da barra superior ---------- */
+  function wireMenus() {
+    const pick = (id) => { const i = $(id); i.value = ''; i.click(); };
+    $('b-import').onclick = (e) => { const r = e.target.getBoundingClientRect(); IKE.UI.menu(r.left, r.bottom + 2, [
+      { label: 'select.def…', run: () => pick('in-seldef') }, { label: 'select_layout.lua…', run: () => pick('in-lua') }, { label: 'system.def (só ler tamanhos)…', run: () => pick('in-sysdef') }]); };
+    $('b-export').onclick = (e) => { const r = e.target.getBoundingClientRect(); IKE.UI.menu(r.left, r.bottom + 2, [
+      { label: 'select.def', run: () => A().exportSelectDef() }, { label: 'select_layout.lua', run: () => A().exportLayoutLua() }, '-', { label: 'Pacote ZIP (tudo + imagens)', run: () => A().exportPackage() }]); };
+    $('lib-add').onclick = (e) => { const r = e.target.getBoundingClientRect(); IKE.UI.menu(r.left, r.bottom + 2, [
+      { label: 'Importar pasta de personagem(ns)…', run: () => pick('in-dir') }, { label: 'Importar ficheiros (.def/.sff/…)…', run: () => pick('in-files') }, { label: 'Adicionar manualmente…', run: () => A().addCharManual() }]); };
+    $('b-new').onclick = () => A().newProject();
+    $('b-open').onclick = () => pick('in-json');
+    $('b-save').onclick = () => A().saveJson();
+    $('b-status').onclick = showIntegration;
+    $('b-undo').onclick = () => IKE.history.undo(); $('b-redo').onclick = () => IKE.history.redo();
+    $('in-dir').onchange = (e) => A().importCharFiles(Array.from(e.target.files));
+    $('in-files').onchange = (e) => A().importCharFiles(Array.from(e.target.files));
+    $('in-json').onchange = (e) => e.target.files[0] && A().openJson(e.target.files[0]);
+    $('in-seldef').onchange = (e) => e.target.files[0] && A().importSelectDef(e.target.files[0]);
+    $('in-lua').onchange = (e) => e.target.files[0] && A().importLayoutLua(e.target.files[0]);
+    $('in-sysdef').onchange = (e) => e.target.files[0] && A().importSystemDef(e.target.files[0]);
+    $('t-move').onclick = () => { ui.tool = 'move'; IKE.Scene.renderAll(); syncToolbar(); };
+    $('t-edit').onclick = () => { ui.tool = 'edit'; IKE.Scene.renderAll(); syncToolbar(); };
+    document.querySelectorAll('[data-target]').forEach((b) => { b.onclick = () => { ui.target = b.dataset.target; ui.tool = 'edit'; IKE.Scene.renderAll(); IKE.Panels.render(); syncToolbar(); }; });
+    $('zoom-range').oninput = (e) => IKE.Scene.setZoom(Number(e.target.value) / 100);
+    $('zoom-in').onclick = () => IKE.Scene.setZoom(ui.zoom * 1.2); $('zoom-out').onclick = () => IKE.Scene.setZoom(ui.zoom / 1.2);
+    $('zoom-100').onclick = () => IKE.Scene.setZoom(1);
+    $('zoom-fit').onclick = () => { const lay = IKE.geom.layout(); IKE.Scene.setZoom((($('scene').clientWidth - 20) / lay._W)); };
+    $('o-pix').onchange = (e) => { ui.pixelated = e.target.checked; IKE.Scene.renderAll(); };
+    $('o-idx').onchange = (e) => { ui.showIndex = e.target.checked; IKE.Scene.renderAll(); };
+  }
+
+  /* ---------- atalhos ---------- */
+  function wireKeys() {
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target.tagName || '').toLowerCase();
+      const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? IKE.history.redo() : IKE.history.undo(); return; }
+      if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); IKE.history.redo(); return; }
+      if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); A().saveJson(); return; }
+      if (typing || mod) return;
+      const map = { v: () => { ui.tool = 'move'; }, e: () => { ui.tool = 'edit'; }, 1: () => { ui.target = 'cell'; ui.tool = 'edit'; }, 2: () => { ui.target = 'image'; ui.tool = 'edit'; }, 3: () => { ui.target = 'name'; ui.tool = 'edit'; }, 4: () => { ui.target = 'sprite'; ui.tool = 'edit'; } };
+      if (map[e.key.toLowerCase()]) { map[e.key.toLowerCase()](); IKE.Scene.renderAll(); IKE.Panels.render(); syncToolbar(); return; }
+      if (e.key === 'Delete' && ui.sel) { A().clearSlot(ui.sel.uid, ui.sel.sid); return; }
+      const step = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (d && ui.sel && ui.tool === 'edit') {
+        e.preventDefault();
+        if (IKE.Scene.nudge(d[0], d[1])) { clearTimeout(wireKeys.t); wireKeys.t = setTimeout(() => { IKE.commit('Mover com o teclado'); }, 400); }
+      }
+    });
+    window.addEventListener('beforeunload', (e) => { if (IKE._dirtySinceSave) { e.preventDefault(); e.returnValue = ''; } });
+  }
+
+  async function start() {
+    IKE.Scene.init(); IKE.Panels.init(); wireMenus(); wireKeys();
+    IKE.bus.on('change', syncToolbar); IKE.bus.on('history', syncToolbar); IKE.bus.on('zoom', syncToolbar);
+    IKE.bus.on('target', syncToolbar);
+    IKE.bus.on('dirty', () => { IKE._dirtySinceSave = true; scheduleSave(); });
+    IKE.bus.on('saved-file', () => { IKE._dirtySinceSave = false; });
+    ui.selUniverse = IKE.project.universes[0].id;
+    IKE.Panels.render(); syncToolbar();
+    try {
+      const prev = await Store.load();
+      if (prev && prev.json) {
+        const when = new Date(prev.at).toLocaleString();
+        const ok = await IKE.UI.confirm('Existe um projeto autoguardado (' + when + '). Restaurar?', 'Restaurar');
+        if (ok) { IKE.loadProject(IKE.normalizeProject(JSON.parse(prev.json))); IKE.UI.toast('Projeto autoguardado restaurado. (Para extrair mais sprites de .sff, reimporta a pasta do personagem.)', 'ok'); }
+      }
+    } catch (e) { console.warn('autoguardado:', e); }
+  }
+  IKE.App = { start, showIntegration, Store };
+  document.addEventListener('DOMContentLoaded', start);
+})(window);
+
+</script>
+</body>
+</html>
