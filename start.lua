@@ -21,6 +21,9 @@ local function installSelectLayoutFallbacks(module)
 	if type(module.getPortraitPosition) ~= 'function' then
 		module.getPortraitPosition = function() return nil end
 	end
+	if type(module.applyPortraitTransform) ~= 'function' then
+		module.applyPortraitTransform = function() end
+	end
 	if type(module.getCellOffset) ~= 'function' then
 		module.getCellOffset = function() return {0, 0} end
 	end
@@ -938,10 +941,11 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 		if not v[skipField] and data ~= nil then
 			local editorPosition = nil
 			if t == motif.select_info and side == 1 and idx == 1 then
-				editorPosition = selectLayout.getPortraitPosition(
-					subname == 'face2' and 'playerFace' or 'characterImage',
-					motif
-				)
+				local portraitLayer = subname == 'face2' and 'playerFace' or 'characterImage'
+				editorPosition = selectLayout.getPortraitPosition(portraitLayer, motif)
+				-- Apply size/shape transforms to the large selected-character image only.
+				-- Grid portraits and slot indicators are drawn elsewhere and remain untouched.
+				selectLayout.applyPortraitTransform(data, portraitLayer)
 			end
 			main.f_animPosDraw(
 				data,
@@ -974,10 +978,11 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 		if member <= paramsSide.num and not v[skipField] and data ~= nil then
 			local editorPosition = nil
 			if t == motif.select_info and side == 1 and member == 1 then
-				editorPosition = selectLayout.getPortraitPosition(
-					subname == 'face2' and 'playerFace' or 'characterImage',
-					motif
-				)
+				local portraitLayer = subname == 'face2' and 'playerFace' or 'characterImage'
+				editorPosition = selectLayout.getPortraitPosition(portraitLayer, motif)
+				-- Apply size/shape transforms to the large selected-character image only.
+				-- Grid portraits and slot indicators are drawn elsewhere and remain untouched.
+				selectLayout.applyPortraitTransform(data, portraitLayer)
 			end
 			main.f_animPosDraw(
 				data,
