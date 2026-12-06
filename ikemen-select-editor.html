@@ -1554,9 +1554,12 @@ input[type=file]{padding:3px}
         }
       }
       if (c !== '-' || n !== '-') continue;
+      const lineStart = source.lastIndexOf('\n', i - 1) + 1;
+      const leading = source.slice(lineStart, i);
+      const indentation = leading.trim() === '' ? leading : '';
       let commentEnd = source.indexOf('\n', i + 2);
       if (commentEnd < 0 || commentEnd > end) commentEnd = end;
-      let commentText = source.slice(i, commentEnd).replace(/\r$/, '');
+      let commentText = indentation + source.slice(i, commentEnd).replace(/\r$/, '');
       // Lua long comments: --[=[ ... ]=]. Keep the full block as one comment.
       let j = i + 2;
       if (source[j] === '[') {
