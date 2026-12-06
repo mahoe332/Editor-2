@@ -83,6 +83,13 @@ input[type=file]{padding:3px}
 .idx{position:absolute;right:1px;bottom:0;font-size:8px;color:#9aa4bd;background:rgba(0,0,0,.5);padding:0 2px}
 .face{position:absolute;background:rgba(40,46,62,.55);border:1px dashed #4a5370}.face.clip{overflow:hidden}
 .face-label{position:absolute;left:4px;top:2px;font-size:9px;color:#5c6683}
+.presentation-layer{position:absolute;left:0;top:0;pointer-events:none;z-index:10}
+.presentation-item{position:absolute;border:1px dashed #647293;background:rgba(25,31,45,.18);display:flex;align-items:center;justify-content:center;overflow:visible;pointer-events:auto}
+.presentation-item img{position:absolute;left:0;top:0;max-width:none;max-height:none;image-rendering:pixelated;pointer-events:none}
+.presentation-item .presentation-label{position:absolute;left:0;bottom:100%;font-size:10px;color:#9eadd0;white-space:nowrap;pointer-events:none}
+.presentation-item .presentation-empty{font-size:11px;color:#65708a;text-align:center;padding:5px;pointer-events:none}
+.presentation-name{position:absolute;white-space:nowrap;line-height:1.3;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;color:#fff;pointer-events:none}
+.presentation-item.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .selbox{position:absolute;border:1px solid #ffd166;pointer-events:none;z-index:20;outline:1px dashed rgba(255,209,102,.4)}
 .selbox.editing{pointer-events:auto;cursor:move}
 .selbox-tag{position:absolute;left:0;bottom:100%;font-size:calc(10px*var(--inv,1));white-space:nowrap;background:#ffd166;color:#000;padding:0 3px;pointer-events:none}
@@ -143,7 +150,8 @@ input[type=file]{padding:3px}
       </div>
       <div class="seg" title="Elemento ativo (teclas 1–4)">
         <button data-target="cell">Célula</button>
-        <button data-target="image">Imagem</button>
+        <button data-target="image">Ícone</button>
+        <button data-target="portrait">Retrato</button>
         <button data-target="name">Nome</button>
         <button data-target="sprite">Sprite</button>
       </div>
@@ -894,9 +902,10 @@ input[type=file]{padding:3px}
     const h = header && header.trim() ? header.replace(/\s+$/, '') + '\n' : '';
     return h + 'return ' + ser(value, 0) + '\n';
   }
+  function serializeTable(value) { return ser(value, 0); }
 
   const T = (items) => ({ t: 'table', items });
-  IKE.Lua = { parse, serialize, T, isTbl, get: (tbl, key) => { const it = tbl.items.find((i) => i.k === key); return it ? it.v : undefined; } };
+  IKE.Lua = { parse, serialize, serializeTable, T, isTbl, get: (tbl, key) => { const it = tbl.items.find((i) => i.k === key); return it ? it.v : undefined; } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -939,6 +948,11 @@ input[type=file]{padding:3px}
     const p = {
       format: 'ikemen-select-editor', version: 1,
       meta: { name: 'Projeto sem nome', localcoordW: 1280, localcoordH: 720, universeGap: 24, originX: 24, originY: 16 },
+      presentation: {
+        characterImage: { x: 39.02479338842975, y: 30.375606375606374, scaleX: 1, scaleY: 1 },
+        playerFace: { x: null, y: null, scaleX: 1, scaleY: 1 },
+        characterName: { x: 38.52892561983471, y: 15.475398475398475, offsetX: 0, offsetY: 0 },
+      },
       assets: {}, library: [], universes: [],
       raw: { selectDef: null, layoutLua: null, systemDef: null },
     };
@@ -999,7 +1013,7 @@ input[type=file]{padding:3px}
   G.gridW = (u) => { const c = Q.cols(u); return c ? c * (u.cellW + u.spacingX) - u.spacingX : 0; };
   G.gridH = (u) => (u.rows.length ? u.rows.length * (u.cellH + u.spacingY) - u.spacingY : 0);
   G.gridPos = (u, ri, ci) => ({ x: u.offsetX + ci * (u.cellW + u.spacingX), y: LABEL_H + ri * (u.cellH + u.spacingY) });
-  G.height = (u) => LABEL_H + Math.max(G.gridH(u), u.face.show ? G.faceRect(u).y + G.faceRect(u).h - LABEL_H : 0);
+  G.height = (u) => LABEL_H + G.gridH(u);
   G.faceRect = (u) => {
     const f = u.face;
     return { x: f.x != null ? f.x : u.offsetX + G.gridW(u) + 30, y: f.y != null ? f.y : LABEL_H, w: f.w != null ? f.w : 220, h: f.h != null ? f.h : Math.max(G.gridH(u), 120) };
@@ -1082,7 +1096,7 @@ input[type=file]{padding:3px}
     let maxR = 0;
     P.universes.forEach((u) => {
       const h = G.height(u);
-      out[u.id] = { x: P.meta.originX, y, w: Math.max(G.gridW(u) + u.offsetX, u.face.show ? G.faceRect(u).x + G.faceRect(u).w : 0), h };
+      out[u.id] = { x: P.meta.originX, y: y + (u.offsetY || 0), w: Math.max(1, G.gridW(u) + u.offsetX), h };
       maxR = Math.max(maxR, out[u.id].x + out[u.id].w);
       y += h + P.meta.universeGap;
     });
@@ -1203,6 +1217,10 @@ input[type=file]{padding:3px}
     if (!p || p.format !== 'ikemen-select-editor') throw new Error('Ficheiro de projeto inválido (formato desconhecido).');
     const base = IKE.newProject();
     p.meta = Object.assign(base.meta, p.meta || {});
+    p.presentation = p.presentation || {};
+    p.presentation.characterImage = Object.assign(base.presentation.characterImage, p.presentation.characterImage || {});
+    p.presentation.playerFace = Object.assign(base.presentation.playerFace, p.presentation.playerFace || {});
+    p.presentation.characterName = Object.assign(base.presentation.characterName, p.presentation.characterName || {});
     p.assets = p.assets || {}; p.library = (p.library || []).map((c) => Object.assign(D.library(), c, { assets: Object.assign({ small: null, big: null, stand: null }, c.assets || {}) }));
     p.raw = Object.assign({ selectDef: null, layoutLua: null, systemDef: null }, p.raw || {});
     p.universes = (p.universes || []).map((u) => {
@@ -1252,213 +1270,328 @@ input[type=file]{padding:3px}
     face: [['show', 'show', true], ['x', 'x', null], ['y', 'y', null], ['w', 'w', 220], ['h', 'h', null], ['clip', 'clip', true]],
   };
 
-  /* ---------- modelo -> Lua ---------- */
-  function objToItems(o, map) {
-    const items = [];
-    map.forEach(([mk, lk]) => { if (o[mk] !== null && o[mk] !== undefined) items.push({ k: lk, v: o[mk] }); });
-    if (o._x) o._x.forEach((it) => items.push(it));
-    return items;
+  /* ---------- integração com o select_layout.lua real do motor ---------- */
+  function luaGet(tbl, key) {
+    if (!isT(tbl)) return undefined;
+    for (let i = tbl.items.length - 1; i >= 0; i--) if (tbl.items[i].k === key) return tbl.items[i].v;
+    return undefined;
   }
-  function same(o, def) { return Object.keys(def).every((k) => o[k] === def[k]); }
-
-  function srcToLua(src, assetNames, kindAuto) {
-    src = src || { type: 'auto' };
-    if (src.type === 'asset') {
-      if (src.sff) return T([{ k: 'type', v: 'sff' }, { k: 'group', v: src.sff.group }, { k: 'index', v: src.sff.index }]);
-      if (src.assetId && assetNames[src.assetId]) return T([{ k: 'type', v: 'file' }, { k: 'path', v: assetNames[src.assetId] }]);
-      if (src.file) return T([{ k: 'type', v: 'file' }, { k: 'path', v: src.file }]);
-    }
-    return T([{ k: 'type', v: 'auto' }]);
-  }
-
-  function slotToLua(s, assetNames) {
-    const items = [{ k: 'kind', v: s.kind }];
-    if (s.kind === 'char') {
-      const ch = IKE.q.char(s.charId);
-      if (ch) items.push({ k: 'char', v: ch.ref });
-      if (s.entry.rest) items.push({ k: 'params', v: s.entry.rest });
-    }
-    const defCell = IKE.defaults.cell();
-    if (s.kind === 'char' || !same(s.cell, defCell)) items.push({ k: 'cell', v: T(objToItems(s.cell, MAP.cell)) });
-    if (s.kind === 'char') {
-      items.push({ k: 'image', v: T(objToItems(s.image, MAP.image).concat([{ k: 'source', v: srcToLua(s.image.src, assetNames) }])) });
-      items.push({ k: 'name', v: T(objToItems(s.name, MAP.name)) });
-      items.push({ k: 'sprite', v: T(objToItems(s.sprite, MAP.sprite).concat([{ k: 'source', v: srcToLua(s.sprite.src, assetNames) }])) });
-    }
-    if (s.extra) s.extra.forEach((it) => items.push(it));
-    return T(items);
-  }
-
-  function assetNameMap() {
-    const names = {}, used = new Set();
-    const P = IKE.project;
-    const need = new Set();
-    IKE.q.flat().forEach((s) => {
-      [s.image.src, s.sprite.src].forEach((src) => { if (src && src.type === 'asset' && src.assetId && !src.sff) need.add(src.assetId); });
-    });
-    need.forEach((id) => {
-      const a = P.assets[id]; if (!a) return;
-      let base = IKE.safeFileName(a.name || id), n = base, i = 1;
-      while (used.has(n.toLowerCase())) { const e = base.lastIndexOf('.'); n = e > 0 ? base.slice(0, e) + '_' + (++i) + base.slice(e) : base + '_' + (++i); }
-      used.add(n.toLowerCase());
-      names[id] = 'select_assets/' + n;
-    });
-    return names;
-  }
-
-  function buildLayoutTable(assetNames) {
-    const P = IKE.project;
-    const cols = Math.max(1, ...P.universes.map((u) => IKE.q.cols(u)));
-    const rowsTotal = P.universes.reduce((n, u) => n + u.rows.length, 0);
-    const uItems = P.universes.map((u) => {
-      const it = [
-        { k: 'name', v: u.name },
-        { k: 'cell', v: T([{ k: 'w', v: u.cellW }, { k: 'h', v: u.cellH }]) },
-        { k: 'spacing', v: T([{ k: 'x', v: u.spacingX }, { k: 'y', v: u.spacingY }]) },
-        { k: 'offset_x', v: u.offsetX },
-        { k: 'face', v: T(objToItems(u.face, MAP.face)) },
-        { k: 'rows', v: T(u.rows.map((r) => ({ k: null, v: T(r.slots.map((s) => ({ k: null, v: slotToLua(s, assetNames) }))) }))) },
-      ];
-      if (u.extra) u.extra.forEach((x) => it.push(x));
-      return { k: null, v: T(it) };
-    });
-    const top = [
-      { k: 'schema', v: 'ikemen-select-layout' },
-      { k: 'version', v: 1 },
-      { k: 'localcoord', v: T([{ k: null, v: P.meta.localcoordW }, { k: null, v: P.meta.localcoordH }]) },
-      { k: 'origin', v: T([{ k: null, v: P.meta.originX }, { k: null, v: P.meta.originY }]) },
-      { k: 'universe_gap', v: P.meta.universeGap },
-      { k: 'engine_hint', v: T([{ k: 'columns', v: cols }, { k: 'rows', v: rowsTotal }]) },
-      { k: 'universes', v: T(uItems) },
-    ];
-    const raw = P.raw.layoutLua;
-    if (raw && raw.extra) raw.extra.forEach((x) => top.push(x));
-    return T(top);
-  }
-
-  const LUA_DOC = [
-    '-- select_layout.lua — gerado pelo Ikemen Select Editor',
-    '-- Esquema "ikemen-select-layout" v1. Coordenadas em pixels do localcoord. Posições x/y de células são relativas à grelha do universo;',
-    '-- image.* é relativo à célula, name.* e sprite.* são relativos à janela "face" do universo (name.where = "face") ou à célula (name.where = "slot").',
-    '-- source.type: "auto" (retrato 9000,0 / sprite de pé), "sff" (group,index) ou "file" (caminho em select_assets/).',
-    '-- ATENÇÃO: o Ikemen GO ainda NÃO lê este ficheiro. Ver README ("Estado de integração").',
-  ].join('\n');
-
-  function exportLayoutLua() {
-    const names = assetNameMap();
-    const raw = IKE.project.raw.layoutLua;
-    const header = raw && raw.header ? raw.header : LUA_DOC;
-    return { text: L().serialize(buildLayoutTable(names), header), assetNames: names };
-  }
-
-  /* ---------- Lua -> modelo ---------- */
-  function itemsToObj(tbl, map, def) {
-    const o = def;
-    const known = map.map((m) => m[1]);
-    const x = [];
+  function luaSet(tbl, key, value) {
+    if (!isT(tbl)) throw new Error('Tabela Lua inválida ao definir ' + key);
+    let found = false;
+    const out = [];
     tbl.items.forEach((it) => {
-      const m = map.find((mm) => mm[1] === it.k);
-      if (m) o[m[0]] = it.v;
-      else if (!(it.k === 'source')) x.push(it);
+      if (it.k !== key) out.push(it);
+      else if (!found) { out.push({ k: key, v: value }); found = true; }
     });
-    if (x.length) o._x = x; else delete o._x;
-    return o;
+    if (!found) out.push({ k: key, v: value });
+    tbl.items = out;
+    return value;
   }
-  function luaToSrc(tbl, ch, which) {
-    if (!isT(tbl)) return { type: 'auto' };
-    const get = (k) => { const it = tbl.items.find((i) => i.k === k); return it ? it.v : undefined; };
-    const type = get('type');
-    if (type === 'sff') {
-      const group = get('group'), index = get('index');
-      let assetId = null;
-      if (ch) { if (group === 9000 && index === 0) assetId = ch.assets.small; else if (group === 9000 && index === 1) assetId = ch.assets.big; }
-      return { type: 'asset', assetId, sff: { group, index } };
+  function luaClone(v) {
+    if (!isT(v)) return v;
+    return T(v.items.map((it) => ({ k: it.k, v: luaClone(it.v) })));
+  }
+  function luaArray(values) {
+    return T(values.map((v) => ({ k: null, v })));
+  }
+  function luaPair(a, b) { return luaArray([a == null ? null : a, b == null ? null : b]); }
+  function tableField(tbl, key) {
+    let v = luaGet(tbl, key);
+    if (!isT(v)) { v = T([]); luaSet(tbl, key, v); }
+    return v;
+  }
+  function luaNumber(v, fallback) { return typeof v === 'number' && Number.isFinite(v) ? v : fallback; }
+
+  /* Extrai apenas a tabela literal, sem executar Lua. O restante do script do motor
+   * (funções, hooks e return layout) fica guardado byte a byte e volta a ser usado. */
+  function extractLayoutTable(source) {
+    const localDecl = /(?:^|[\r\n])[ \t]*local[ \t]+layout[ \t]*=[ \t]*/m.exec(source);
+    const returnDecl = localDecl ? null : /(?:^|[\r\n])[ \t]*return[ \t]*/m.exec(source);
+    const decl = localDecl || returnDecl;
+    if (!decl) throw new Error('Não encontrei "local layout = { ... }" nem "return { ... }" neste Lua.');
+    let start = decl.index + decl[0].length;
+    while (/\s/.test(source[start] || '')) start++;
+    if (source[start] !== '{') throw new Error('A configuração layout deve ser uma tabela literal Lua.');
+    let depth = 0, quote = '', longClose = null;
+    for (let i = start; i < source.length; i++) {
+      const c = source[i], n = source[i + 1];
+      if (longClose) {
+        if (source.slice(i, i + longClose.length) === longClose) { i += longClose.length - 1; longClose = null; }
+        continue;
+      }
+      if (quote) {
+        if (c === '\\') { i++; continue; }
+        if (c === quote) quote = '';
+        continue;
+      }
+      if (c === '"' || c === "'") { quote = c; continue; }
+      if (c === '-' && n === '-') {
+        let j = i + 2;
+        if (source[j] === '[') {
+          j++;
+          while (source[j] === '=') j++;
+          if (source[j] === '[') {
+            const eq = source.slice(i + 3, j);
+            longClose = ']' + eq + ']';
+            i = j;
+            continue;
+          }
+        }
+        const nl = source.indexOf('\n', i + 2);
+        i = nl < 0 ? source.length : nl;
+        continue;
+      }
+      if (c === '[') {
+        let j = i + 1;
+        while (source[j] === '=') j++;
+        if (source[j] === '[') {
+          const eq = source.slice(i + 1, j);
+          longClose = ']' + eq + ']';
+          i = j;
+          continue;
+        }
+      }
+      if (c === '{') depth++;
+      else if (c === '}') {
+        depth--;
+        if (depth === 0) {
+          const end = i + 1;
+          const parsed = L().parse(source.slice(start, end));
+          if (!isT(parsed.value)) throw new Error('A configuração layout não é uma tabela.');
+          return { value: parsed.value, start, end, header: parsed.header };
+        }
+        if (depth < 0) break;
+      }
     }
-    if (type === 'file') return { type: 'asset', assetId: null, file: get('path') };
-    return { type: 'auto' };
+    throw new Error('A tabela layout não foi fechada corretamente.');
   }
 
+  function characterDefPath(ch) {
+    let path = '';
+    if (ch.defFile) path = (ch.folder ? ch.folder + '/' : '') + ch.defFile;
+    else if (/\.def$/i.test(ch.ref || '')) path = ch.ref;
+    else if (ch.folder) path = ch.folder + '/' + IKE.baseName(ch.folder) + '.def';
+    else path = ch.ref || ch.name || '';
+    path = IKE.normPath(path).replace(/^chars\//i, '').replace(/^\/+/, '');
+    if (!path) throw new Error('O personagem "' + (ch.displayName || ch.name || ch.ref) + '" não tem caminho .def definido.');
+    if (path.split('/').some((part) => part === '..' || part === '.')) throw new Error('Caminho .def inválido: ' + path);
+    if (!/\.def$/i.test(path)) {
+      const folder = path.replace(/\/+$/, '');
+      const leaf = IKE.baseName(folder);
+      path = folder + '/' + leaf + '.def';
+    }
+    return path;
+  }
+  function buildCharacterRoster() {
+    const out = [];
+    IKE.project.universes.forEach((u, ui) => {
+      const cols = Math.max(1, IKE.q.cols(u));
+      u.rows.forEach((row, ri) => row.slots.forEach((slot, ci) => {
+        if (slot.kind !== 'char' || !slot.charId) return;
+        const ch = IKE.q.char(slot.charId);
+        if (!ch) return;
+        out.push(T([
+          { k: 'def', v: characterDefPath(ch) },
+          { k: 'universe', v: ui + 1 },
+          { k: 'slot', v: ri * cols + ci + 1 },
+        ]));
+      }));
+    });
+    return luaArray(out);
+  }
+  function updatePresentationTree(root) {
+    const P = IKE.project, pr = P.presentation || {};
+    const ci = pr.characterImage || {};
+    const ps = pr.playerFace || {};
+    const nm = pr.characterName || {};
+    const image = tableField(root, 'characterImage');
+    luaSet(image, 'position', ci.x == null || ci.y == null ? null : luaPair(ci.x, ci.y));
+    luaSet(image, 'scale', luaPair(luaNumber(ci.scaleX, 1), luaNumber(ci.scaleY, 1)));
+    const elements = tableField(root, 'elements');
+    const playerFace = tableField(elements, 'playerFace');
+    luaSet(playerFace, 'position', ps.x == null && ps.y == null ? null : luaPair(ps.x == null ? 70 : ps.x, ps.y == null ? 2 : ps.y));
+    luaSet(playerFace, 'scale', luaPair(luaNumber(ps.scaleX, 1), luaNumber(ps.scaleY, 1)));
+    const name = tableField(root, 'characterName');
+    luaSet(name, 'position', nm.x == null || nm.y == null ? null : luaPair(nm.x, nm.y));
+    luaSet(name, 'offset', luaPair(luaNumber(nm.offsetX, 0), luaNumber(nm.offsetY, 0)));
+  }
+  function updateEditorMetadata(root) {
+    const P = IKE.project;
+    const editor = tableField(root, 'editor');
+    const universes = P.universes;
+    const editorGrid = tableField(editor, 'grid');
+    const first = universes[0];
+    if (first) {
+      luaSet(editorGrid, 'slotWidth', first.cellW);
+      luaSet(editorGrid, 'slotHeight', first.cellH);
+    }
+    const grid = tableField(root, 'grid');
+    const cols = Math.max(1, ...universes.map((u) => IKE.q.cols(u)));
+    const rows = Math.max(1, ...universes.map((u) => u.rows.length));
+    luaSet(grid, 'groupColumns', cols);
+    luaSet(grid, 'groupRows', rows);
+    luaSet(grid, 'groupCount', Math.max(1, universes.length));
+    luaSet(grid, 'groupGapY', luaNumber(P.meta.universeGap, 52));
+    if (universes[0]) luaSet(grid, 'gap', luaPair(luaNumber(universes[0].spacingX, 0), luaNumber(universes[0].spacingY, 0)));
+    const oldUniverses = luaGet(editor, 'universes');
+    const oldItems = isT(oldUniverses) ? oldUniverses.items : [];
+    const newItems = universes.map((u, ui) => {
+      const old = oldItems[ui] && isT(oldItems[ui].v) ? luaClone(oldItems[ui].v) : T([]);
+      const uCols = Math.max(1, IKE.q.cols(u));
+      const uRows = Math.max(1, u.rows.length);
+      luaSet(old, 'name', u.name);
+      luaSet(old, 'cols', uCols);
+      luaSet(old, 'rows', uRows);
+      luaSet(old, 'gap', luaNumber(P.meta.universeGap, 52));
+      luaSet(old, 'offsetX', luaNumber(u.offsetX, 0) * 100 / Math.max(1, P.meta.localcoordW));
+      luaSet(old, 'offsetY', luaNumber(u.offsetY, 0) * 100 / Math.max(1, P.meta.localcoordH));
+      const oldSlots = luaGet(old, 'slots');
+      const oldSlotItems = isT(oldSlots) ? oldSlots.items : [];
+      const slots = [];
+      u.rows.forEach((row, ri) => row.slots.forEach((s, ci) => {
+        const index = ri * uCols + ci;
+        const entry = oldSlotItems[index] && isT(oldSlotItems[index].v) ? luaClone(oldSlotItems[index].v) : T([]);
+        luaSet(entry, 'id', 'u' + ui + 's' + index);
+        luaSet(entry, 'x', s.cell.dx == null || s.cell.dx === 0 ? null : s.cell.dx);
+        luaSet(entry, 'y', s.cell.dy == null || s.cell.dy === 0 ? null : s.cell.dy);
+        luaSet(entry, 'w', s.cell.w == null ? null : s.cell.w);
+        luaSet(entry, 'h', s.cell.h == null ? null : s.cell.h);
+        slots.push(entry);
+      }));
+      luaSet(old, 'slots', luaArray(slots));
+      return old;
+    });
+    luaSet(editor, 'universes', luaArray(newItems));
+    luaSet(editor, 'selectedUniverse', Math.max(1, universes.findIndex((u) => u.id === IKE.ui.selUniverse) + 1));
+    luaSet(editor, 'positionUnits', 'percent');
+  }
+
+  function buildEngineLayoutTable() {
+    const raw = IKE.project.raw.layoutLua;
+    const root = raw && isT(raw.tree) ? luaClone(raw.tree) : T([]);
+    luaSet(root, 'characters', buildCharacterRoster());
+    updateEditorMetadata(root);
+    updatePresentationTree(root);
+    return root;
+  }
+  function exportLayoutLua() {
+    const raw = IKE.project.raw.layoutLua;
+    if (!raw || typeof raw.source !== 'string' || !Number.isInteger(raw.tableStart) || !Number.isInteger(raw.tableEnd)) {
+      throw new Error('Importa primeiro o select_layout.lua completo do motor. Assim o editor preserva as funções de scroll, grelha e desenho, alterando apenas a tabela de configuração.');
+    }
+    const tableText = L().serializeTable(buildEngineLayoutTable());
+    const text = raw.source.slice(0, raw.tableStart) + tableText + raw.source.slice(raw.tableEnd);
+    return { text, assetNames: {} };
+  }
+
+  /* ---------- Lua -> modelo do editor ---------- */
   function ensureChar(ref) {
     let ch = IKE.q.charByRef(ref);
     if (!ch) {
+      const wanted = IKE.normPath(ref).toLowerCase();
+      ch = IKE.project.library.find((entry) => {
+        try { return characterDefPath(entry).toLowerCase() === wanted; } catch (e) { return false; }
+      }) || null;
+    }
+    if (!ch) {
       const base = IKE.stripExt(IKE.baseName(ref));
-      ch = IKE.lib.upsert({ ref, name: base, displayName: base, hasFiles: false, missing: true });
+      ch = IKE.lib.upsert({ ref, name: base, displayName: base, folder: IKE.dirName(ref), defFile: IKE.baseName(ref), hasFiles: false, missing: true });
     }
     return ch;
   }
-
-  function luaToSlot(tbl) {
-    const s = IKE.defaults.slot();
-    const x = [];
-    tbl.items.forEach((it) => {
-      switch (it.k) {
-        case 'kind': s.kind = ['char', 'random', 'empty'].includes(it.v) ? it.v : 'empty'; break;
-        case 'char': s.charId = ensureChar(String(it.v)).id; break;
-        case 'params': s.entry.rest = String(it.v); break;
-        case 'cell': if (isT(it.v)) itemsToObj(it.v, MAP.cell, s.cell); break;
-        case 'image': if (isT(it.v)) { itemsToObj(it.v, MAP.image, s.image); s._srcI = it.v.items.find((i) => i.k === 'source'); } break;
-        case 'name': if (isT(it.v)) itemsToObj(it.v, MAP.name, s.name); break;
-        case 'sprite': if (isT(it.v)) { itemsToObj(it.v, MAP.sprite, s.sprite); s._srcS = it.v.items.find((i) => i.k === 'source'); } break;
-        default: x.push(it);
-      }
-    });
-    if (s.kind === 'char' && !s.charId) s.kind = 'empty';
-    const ch = s.charId ? IKE.q.char(s.charId) : null;
-    s.image.src = luaToSrc(s._srcI && s._srcI.v, ch, 'image'); s.sprite.src = luaToSrc(s._srcS && s._srcS.v, ch, 'sprite');
-    delete s._srcI; delete s._srcS;
-    if (x.length) s.extra = x;
-    return s;
+  function luaPairValues(v, fallbackX, fallbackY) {
+    if (!isT(v) || v.items.length < 2) return [fallbackX, fallbackY];
+    return [luaNumber(v.items[0].v, fallbackX), luaNumber(v.items[1].v, fallbackY)];
   }
-
-  /* Importa um select_layout.lua. Devolve um relatório. Não altera o projeto se der erro. */
-  function importLayoutLua(text) {
-    const parsed = L().parse(text);
-    const top = parsed.value;
-    const get = (k) => { const it = top.items.find((i) => i.k === k); return it ? it.v : undefined; };
+  function importPresentation(root, P) {
+    const ci = luaGet(root, 'characterImage');
+    const cip = isT(ci) ? luaPairValues(luaGet(ci, 'position'), P.presentation.characterImage.x, P.presentation.characterImage.y) : [P.presentation.characterImage.x, P.presentation.characterImage.y];
+    const cis = isT(ci) ? luaPairValues(luaGet(ci, 'scale'), 1, 1) : [1, 1];
+    P.presentation.characterImage = { x: cip[0], y: cip[1], scaleX: cis[0], scaleY: cis[1] };
+    const elements = luaGet(root, 'elements');
+    const face = isT(elements) ? luaGet(elements, 'playerFace') : null;
+    const fp = isT(face) ? luaPairValues(luaGet(face, 'position'), null, null) : [null, null];
+    const fs = isT(face) ? luaPairValues(luaGet(face, 'scale'), 1, 1) : [1, 1];
+    P.presentation.playerFace = { x: fp[0], y: fp[1], scaleX: fs[0], scaleY: fs[1] };
+    const name = luaGet(root, 'characterName');
+    const np = isT(name) ? luaPairValues(luaGet(name, 'position'), P.presentation.characterName.x, P.presentation.characterName.y) : [P.presentation.characterName.x, P.presentation.characterName.y];
+    const no = isT(name) ? luaPairValues(luaGet(name, 'offset'), 0, 0) : [0, 0];
+    P.presentation.characterName = { x: np[0], y: np[1], offsetX: no[0], offsetY: no[1] };
+  }
+  function importEngineLayout(root, source, tableStart, tableEnd, header) {
     const P = IKE.project;
-    const universes = get('universes');
-    const known = ['schema', 'version', 'localcoord', 'origin', 'universe_gap', 'engine_hint', 'universes'];
-    const report = { universes: 0, slots: 0, preservedOnly: false, extras: 0 };
-    if (!isT(universes) || get('schema') !== 'ikemen-select-layout') {
-      // formato desconhecido: guardado intacto e reescrito tal como veio
-      P.raw.layoutLua = { header: parsed.header, extra: top.items };
-      report.preservedOnly = true; report.extras = top.items.length;
-      return report;
+    const grid = luaGet(root, 'grid');
+    const editor = luaGet(root, 'editor');
+    const metaUniverses = isT(editor) ? luaGet(editor, 'universes') : null;
+    const metaItems = isT(metaUniverses) ? metaUniverses.items : [];
+    const colsDefault = Math.max(1, Math.floor(luaNumber(isT(grid) ? luaGet(grid, 'groupColumns') : null, 7)));
+    const rowsDefault = Math.max(1, Math.floor(luaNumber(isT(grid) ? luaGet(grid, 'groupRows') : null, 5)));
+    const countDefault = Math.max(1, Math.floor(luaNumber(isT(grid) ? luaGet(grid, 'groupCount') : null, metaItems.length || 1)));
+    const count = Math.max(countDefault, metaItems.length);
+    const gap = isT(grid) ? luaNumber(luaGet(grid, 'groupGapY'), 24) : 24;
+    const gridGap = isT(grid) ? luaPairValues(luaGet(grid, 'gap'), 2, 2) : [2, 2];
+    const editorGrid = isT(editor) ? luaGet(editor, 'grid') : null;
+    const slotSize = isT(editorGrid)
+      ? [luaNumber(luaGet(editorGrid, 'slotWidth'), 40), luaNumber(luaGet(editorGrid, 'slotHeight'), 40)]
+      : (isT(grid) ? luaPairValues(luaGet(grid, 'slotSize'), 40, 40) : [40, 40]);
+    const units = [];
+    for (let ui = 0; ui < count; ui++) {
+      const meta = metaItems[ui] && isT(metaItems[ui].v) ? metaItems[ui].v : T([]);
+      const name = String(luaGet(meta, 'name') || ('Universo ' + (ui + 1)));
+      const cols = Math.max(1, Math.floor(luaNumber(luaGet(meta, 'cols'), colsDefault)));
+      const rows = Math.max(1, Math.floor(luaNumber(luaGet(meta, 'rows'), rowsDefault)));
+      const u = IKE.defaults.universe(name, cols, rows);
+      u.cellW = slotSize[0] || 40; u.cellH = slotSize[1] || 40;
+      u.spacingX = gridGap[0]; u.spacingY = gridGap[1];
+      u.offsetX = luaNumber(luaGet(meta, 'offsetX'), 0) * P.meta.localcoordW / 100;
+      u.offsetY = luaNumber(luaGet(meta, 'offsetY'), 0) * P.meta.localcoordH / 100;
+      const slotMeta = luaGet(meta, 'slots');
+      const slotItems = isT(slotMeta) ? slotMeta.items : [];
+      u.rows.forEach((row, ri) => row.slots.forEach((s, ci) => {
+        const md = slotItems[ri * cols + ci] && isT(slotItems[ri * cols + ci].v) ? slotItems[ri * cols + ci].v : null;
+        if (!md) return;
+        s.cell.dx = luaNumber(luaGet(md, 'x'), 0);
+        s.cell.dy = luaNumber(luaGet(md, 'y'), 0);
+        s.cell.w = luaGet(md, 'w') == null ? null : luaNumber(luaGet(md, 'w'), null);
+        s.cell.h = luaGet(md, 'h') == null ? null : luaNumber(luaGet(md, 'h'), null);
+      }));
+      units.push(u);
     }
-    const newU = [];
-    universes.items.forEach((uit) => {
-      if (!isT(uit.v)) return;
-      const u = IKE.defaults.universe('Universo', 0, 0);
-      const x = [];
-      uit.v.items.forEach((it) => {
-        switch (it.k) {
-          case 'name': u.name = String(it.v); break;
-          case 'cell': if (isT(it.v)) it.v.items.forEach((c) => { if (c.k === 'w') u.cellW = c.v; if (c.k === 'h') u.cellH = c.v; }); break;
-          case 'spacing': if (isT(it.v)) it.v.items.forEach((c) => { if (c.k === 'x') u.spacingX = c.v; if (c.k === 'y') u.spacingY = c.v; }); break;
-          case 'offset_x': u.offsetX = it.v; break;
-          case 'face': if (isT(it.v)) itemsToObj(it.v, MAP.face, u.face); break;
-          case 'rows':
-            if (isT(it.v)) it.v.items.forEach((rit) => {
-              if (!isT(rit.v)) return;
-              const row = { id: IKE.uid('r'), slots: [] };
-              rit.v.items.forEach((sit) => { if (isT(sit.v)) { row.slots.push(luaToSlot(sit.v)); report.slots++; } });
-              u.rows.push(row);
-            });
-            break;
-          default: x.push(it);
-        }
-      });
-      if (x.length) u.extra = x;
-      newU.push(u);
+    const roster = luaGet(root, 'characters');
+    let characters = 0;
+    if (isT(roster)) roster.items.forEach((it) => {
+      if (!isT(it.v)) return;
+      const def = luaGet(it.v, 'def');
+      const group = Math.floor(luaNumber(luaGet(it.v, 'universe'), 1));
+      const slot = Math.floor(luaNumber(luaGet(it.v, 'slot'), 1));
+      if (typeof def !== 'string' || !def.trim() || group < 1 || group > units.length || slot < 1) return;
+      const u = units[group - 1];
+      const cols = Math.max(1, IKE.q.cols(u));
+      const ri = Math.floor((slot - 1) / cols), ci = (slot - 1) % cols;
+      if (!u.rows[ri] || !u.rows[ri].slots[ci]) return;
+      const ch = ensureChar(def);
+      IKE.ops.assignChar(u.rows[ri].slots[ci], ch.id);
+      characters++;
     });
-    P.universes = newU; report.universes = newU.length;
-    const lc = get('localcoord'); if (isT(lc) && lc.items.length >= 2) { P.meta.localcoordW = lc.items[0].v; P.meta.localcoordH = lc.items[1].v; }
-    const og = get('origin'); if (isT(og) && og.items.length >= 2) { P.meta.originX = og.items[0].v; P.meta.originY = og.items[1].v; }
-    const gap = get('universe_gap'); if (typeof gap === 'number') P.meta.universeGap = gap;
-    const extra = top.items.filter((it) => !known.includes(it.k));
-    P.raw.layoutLua = { header: parsed.header, extra };
-    report.extras = extra.length;
-    return report;
+    P.universes = units;
+    P.meta.universeGap = gap;
+    if (isT(editor)) {
+      const selected = Math.floor(luaNumber(luaGet(editor, 'selectedUniverse'), 1));
+      P.meta.originX = 24; P.meta.originY = 16;
+      IKE.ui.selUniverse = units[selected - 1] ? units[selected - 1].id : (units[0] && units[0].id);
+    }
+    importPresentation(root, P);
+    const known = ['enabled','panel','grid','slots','characterImage','characterName','cursor','elements','characters','editor'];
+    const extra = root.items.filter((it) => !known.includes(it.k));
+    P.raw.layoutLua = { source, tableStart, tableEnd, header, tree: luaClone(root), extra };
+    return { universes: units.length, slots: units.reduce((n, u) => n + u.rows.reduce((m, r) => m + r.slots.length, 0), 0), characters, extras: extra.length };
+  }
+  function importLayoutLua(source) {
+    const extracted = extractLayoutTable(source);
+    const root = extracted.value;
+    if (!isT(root)) throw new Error('A tabela layout do ficheiro é inválida.');
+    return importEngineLayout(root, source, extracted.start, extracted.end, extracted.header);
   }
 
   /* ---------- select.def ---------- */
@@ -1549,7 +1682,7 @@ input[type=file]{padding:3px}
     return IKE.Zip.build(files);
   }
 
-  IKE.Export = { selectDef: exportSelectDef, layoutLua: exportLayoutLua, importLayoutLua, importSelectDef, readSystemDef, buildPackage, buildLayoutTable, MAP };
+  IKE.Export = { selectDef: exportSelectDef, layoutLua: exportLayoutLua, importLayoutLua, importSelectDef, readSystemDef, buildPackage, MAP };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -1567,23 +1700,53 @@ input[type=file]{padding:3px}
   const px = (n) => Math.round(n * 100) / 100 + 'px';
   const place = (d, r) => { d.style.left = px(r.x); d.style.top = px(r.y); d.style.width = px(r.w); d.style.height = px(r.h); };
 
-  /* ---------- retângulo do elemento ativo (relativo à origem do universo) ---------- */
+  function activePreviewSlot() {
+    const selected = Q.selected();
+    if (selected) return selected;
+    const u = Q.universe(ui.selUniverse) || IKE.project.universes[0];
+    return u ? previewSlot(u) : null;
+  }
+  function presentationSettings(target) {
+    const p = IKE.project.presentation || {};
+    return target === 'portrait' ? (p.characterImage || {}) : (p.playerFace || {});
+  }
+  function presentationAsset(target, f) {
+    if (!f || !f.slot || f.slot.kind !== 'char') return null;
+    const s = f.slot, ch = Q.char(s.charId);
+    if (!ch) return null;
+    if (target === 'portrait') return Q.asset(ch.assets.big) || Q.asset(ch.assets.small);
+    return Q.asset(ch.assets.stand) || Q.asset(ch.assets.big);
+  }
+  function presentationRect(target, f) {
+    const P = IKE.project, cfg = presentationSettings(target), asset = presentationAsset(target, f);
+    const W = Math.max(1, P.meta.localcoordW || 1280), H = Math.max(1, P.meta.localcoordH || 720);
+    const isPortrait = target === 'portrait';
+    const defaultX = isPortrait ? 39.02479338842975 : 70;
+    const defaultY = isPortrait ? 30.375606375606374 : 2;
+    const sx = Math.max(0.01, Number(cfg.scaleX) || 1), sy = Math.max(0.01, Number(cfg.scaleY) || 1);
+    const w = Math.max(2, (asset ? asset.w : (isPortrait ? 240 : 120)) * sx);
+    const h = Math.max(2, (asset ? asset.h : (isPortrait ? 250 : 210)) * sy);
+    return { x: W * (cfg.x == null ? defaultX : cfg.x) / 100, y: H * (cfg.y == null ? defaultY : cfg.y) / 100, w, h, asset };
+  }
+  function presentationNameRect(f) {
+    const P = IKE.project, cfg = (P.presentation && P.presentation.characterName) || {};
+    const s = f && f.slot, txt = s ? Q.displayName(s) : 'Nome do personagem';
+    const size = s && s.name && s.name.size != null ? s.name.size : 24;
+    const w = Math.max(60, G.textWidth(txt || 'Nome do personagem', size, true));
+    return { x: P.meta.localcoordW * (cfg.x == null ? 38.52892561983471 : cfg.x) / 100, y: P.meta.localcoordH * (cfg.y == null ? 15.475398475398475 : cfg.y) / 100, w, h: size * 1.3 };
+  }
+
+  /* ---------- retângulo do elemento ativo ---------- */
   function targetRect(f, target) {
     const { u, ri, ci, slot: s } = f;
     const cr = G.cellRect(u, ri, ci, s);
     if (target === 'cell') return cr;
     if (target === 'image') return s.kind === 'char' ? G.imageRect(cr, s, Q.imageAsset(s)) : null;
+    if (target === 'portrait' || target === 'sprite') return s.kind === 'char' ? presentationRect(target, f) : null;
     if (target === 'name') {
       if (s.kind === 'empty') return null;
       if (s.name.where === 'slot') { const b = G.nameBox(s, cr); return { x: cr.x + b.x, y: cr.y + b.y, w: b.w, h: b.h }; }
-      if (!u.face.show) return null;
-      const fr = G.faceRect(u), b = G.nameBox(s, fr);
-      return { x: fr.x + b.x, y: fr.y + b.y, w: b.w, h: b.h };
-    }
-    if (target === 'sprite') {
-      if (s.kind !== 'char' || !u.face.show) return null;
-      const fr = G.faceRect(u), r = G.spriteRect(fr, s, Q.spriteAsset(s));
-      return { x: fr.x + r.x, y: fr.y + r.y, w: r.w, h: r.h };
+      return presentationNameRect(f);
     }
     return null;
   }
@@ -1620,26 +1783,44 @@ input[type=file]{padding:3px}
     const sid = ui.preview[u.id] || (ui.sel && ui.sel.uid === u.id ? ui.sel.sid : null);
     return sid ? Q.findSlot(u.id, sid) : null;
   }
-  function buildFace(u) {
-    const fr = G.faceRect(u);
-    const d = el('div', 'face' + (u.face.clip ? ' clip' : ''));
-    d.dataset.uid = u.id; place(d, fr);
-    const lab = el('div', 'face-label'); lab.textContent = 'Janela de apresentação (face)'; d.appendChild(lab);
-    const pv = previewSlot(u);
-    if (pv && pv.slot.kind === 'char') {
-      const s = pv.slot;
-      if (s.sprite.visible) {
-        const asset = Q.spriteAsset(s), r = G.spriteRect(fr, s, asset);
-        if (asset) { const i = imgEl(asset, r); if (s.sprite.flip) i.style.transform = 'scaleX(-1)'; d.appendChild(i); }
-        else { const ph = el('div', 'img-missing'); place(ph, r); ph.textContent = '?'; d.appendChild(ph); }
-      }
-      if (s.name.where === 'face' && s.name.visible) {
-        const b = G.nameBox(s, fr), t = el('span', 'nm face-nm');
-        t.textContent = Q.displayName(s); t.style.left = px(b.x); t.style.top = px(b.y); t.style.fontSize = px(b.size); t.style.color = s.name.color; t.style.fontWeight = s.name.bold ? '700' : '400';
-        d.appendChild(t);
-      }
+  function buildPresentationItem(f, target, label) {
+    const r = presentationRect(target, f);
+    const d = el('div', 'presentation-item ' + target);
+    d.dataset.target = target;
+    place(d, r);
+    const lab = el('div', 'presentation-label'); lab.textContent = label; d.appendChild(lab);
+    if (r.asset) {
+      const i = el('img'); i.src = r.asset.dataUrl; i.draggable = false; i.alt = '';
+      i.style.width = px(r.w); i.style.height = px(r.h); d.appendChild(i);
+    } else {
+      const ph = el('div', 'presentation-empty'); ph.textContent = f && f.slot && f.slot.kind === 'char' ? 'Imagem não carregada' : 'Seleciona um personagem';
+      d.appendChild(ph);
     }
     return d;
+  }
+  function buildPresentation() {
+    const layer = el('div', 'presentation-layer');
+    layer.style.width = (IKE.project.meta.localcoordW || 1280) + 'px';
+    layer.style.height = (IKE.project.meta.localcoordH || 720) + 'px';
+    const f = activePreviewSlot();
+    layer.appendChild(buildPresentationItem(f, 'portrait', 'Retrato do personagem · global'));
+    layer.appendChild(buildPresentationItem(f, 'sprite', 'Sprite do personagem · global'));
+    if (f && f.slot && f.slot.kind === 'char' && f.slot.name.visible) {
+      const r = presentationNameRect(f), name = el('div', 'presentation-name');
+      name.dataset.target = 'name'; name.textContent = Q.displayName(f.slot);
+      name.style.left = px(r.x); name.style.top = px(r.y); name.style.fontSize = px(r.h / 1.3);
+      layer.appendChild(name);
+    }
+    if (ui.sel && (ui.target === 'portrait' || ui.target === 'sprite' || (ui.target === 'name' && Q.selected() && Q.selected().slot.name.where !== 'slot'))) {
+      const box = buildSelBox(ui.sel.uid); if (box) layer.appendChild(box);
+    }
+    return layer;
+  }
+  function refreshPresentation() {
+    if (!world) return;
+    const old = world.querySelector('.presentation-layer');
+    const fresh = buildPresentation();
+    if (old) world.replaceChild(fresh, old); else world.appendChild(fresh);
   }
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
   function buildSelBox(u) {
@@ -1649,10 +1830,10 @@ input[type=file]{padding:3px}
     if (!r) return null;
     const b = el('div', 'selbox t-' + ui.target + (ui.tool === 'edit' ? ' editing' : ''));
     place(b, r);
-    const tag = el('div', 'selbox-tag'); tag.textContent = { cell: 'Célula', image: 'Imagem', name: 'Nome', sprite: 'Sprite' }[ui.target] + ' · ' + Math.round(r.x) + ',' + Math.round(r.y) + ' · ' + Math.round(r.w) + '×' + Math.round(r.h);
+    const tag = el('div', 'selbox-tag'); tag.textContent = { cell: 'Célula', image: 'Ícone', portrait: 'Retrato', name: 'Nome', sprite: 'Sprite' }[ui.target] + ' · ' + Math.round(r.x) + ',' + Math.round(r.y) + ' · ' + Math.round(r.w) + '×' + Math.round(r.h);
     b.appendChild(tag);
     if (ui.tool === 'edit') {
-      const hs = ui.target === 'name' ? ['nw', 'ne', 'se', 'sw'] : HANDLES;
+      const hs = ui.target === 'name' && f.slot.name.where !== 'slot' ? [] : ui.target === 'name' ? ['nw', 'ne', 'se', 'sw'] : HANDLES;
       hs.forEach((h) => { const hd = el('div', 'handle h-' + h); hd.dataset.h = h; b.appendChild(hd); });
     }
     return b;
@@ -1667,8 +1848,9 @@ input[type=file]{padding:3px}
     const m = el('span', 'u-meta'); m.textContent = Q.cols(u) + '×' + u.rows.length; head.appendChild(m);
     d.appendChild(head);
     u.rows.forEach((row, ri) => row.slots.forEach((s, ci) => d.appendChild(buildSlot(u, ri, ci, s))));
-    if (u.face.show) d.appendChild(buildFace(u));
-    const sb = buildSelBox(u); if (sb) d.appendChild(sb);
+    const selected = Q.selected();
+    const localTarget = ui.target === 'cell' || ui.target === 'image' || (ui.target === 'name' && selected && selected.slot.name.where === 'slot');
+    const sb = localTarget ? buildSelBox(u) : null; if (sb) d.appendChild(sb);
     return d;
   }
 
@@ -1685,6 +1867,7 @@ input[type=file]{padding:3px}
     world.classList.toggle('pix', ui.pixelated);
     world.textContent = '';
     IKE.project.universes.forEach((u) => world.appendChild(buildUniverse(u, lay[u.id])));
+    world.appendChild(buildPresentation());
     IKE.bus.emit('zoom');
   }
   function refreshUniverse(uid) {
@@ -1693,6 +1876,7 @@ input[type=file]{padding:3px}
     const old = world.querySelector('.universe[data-uid="' + uid + '"]');
     const nu = buildUniverse(u, lay[uid]);
     if (old) world.replaceChild(nu, old); else renderAll();
+    refreshPresentation();
   }
   function setZoom(z, cx, cy) {
     z = IKE.clamp(z, 0.25, 4);
@@ -1741,8 +1925,8 @@ input[type=file]{padding:3px}
     if (hh < 2) { if (h.includes('n')) y -= 2 - hh; hh = 2; }
     return { x, y, w, h: hh };
   }
-  const snapOf = (s) => IKE.clone({ cell: s.cell, image: s.image, name: s.name, sprite: s.sprite });
-  function restoreSnap(s, sn) { ['cell', 'image', 'name', 'sprite'].forEach((k) => Object.assign(s[k], IKE.clone(sn[k]))); }
+  const snapOf = (s) => IKE.clone({ cell: s.cell, image: s.image, name: s.name, sprite: s.sprite, presentation: IKE.project.presentation });
+  function restoreSnap(s, sn) { ['cell', 'image', 'name', 'sprite'].forEach((k) => Object.assign(s[k], IKE.clone(sn[k]))); IKE.project.presentation = IKE.clone(sn.presentation); }
 
   /* move o elemento ativo (dx,dy em pixels do mundo) a partir do estado guardado em `sn` (ou do atual) */
   function applyMove(f, target, dx, dy, sn) {
@@ -1751,14 +1935,19 @@ input[type=file]{padding:3px}
     dx = Math.round(dx); dy = Math.round(dy);
     if (target === 'cell') { s.cell.dx += dx; s.cell.dy += dy; }
     else if (target === 'image') { s.image.dx += dx; s.image.dy += dy; }
-    else if (target === 'name') {
-      const cr = G.cellRect(u, ri, ci, s), cont = s.name.where === 'slot' ? cr : { w: G.faceRect(u).w, h: G.faceRect(u).h };
-      const b = G.nameBox(s, cont);
-      s.name.x = Math.round(b.ax + dx); s.name.y = Math.round(b.ay + dy); if (s.name.size == null) s.name.size = b.size;
-    } else if (target === 'sprite') {
-      const fr = G.faceRect(u), r = G.spriteRect(fr, s, Q.spriteAsset(s));
-      s.sprite.x = Math.round(r.x + dx); s.sprite.y = Math.round(r.y + dy);
-      if (s.sprite.w == null) { s.sprite.w = Math.round(r.w / (s.sprite.scale / 100)); s.sprite.h = Math.round(r.h / (s.sprite.scale / 100)); }
+    else if (target === 'portrait' || target === 'sprite') {
+      const cfg = presentationSettings(target), r = presentationRect(target, f);
+      cfg.x = (r.x + dx) * 100 / Math.max(1, IKE.project.meta.localcoordW);
+      cfg.y = (r.y + dy) * 100 / Math.max(1, IKE.project.meta.localcoordH);
+    } else if (target === 'name') {
+      if (s.name.where !== 'slot') {
+        const r = presentationNameRect(f), cfg = IKE.project.presentation.characterName;
+        cfg.x = (r.x + dx) * 100 / Math.max(1, IKE.project.meta.localcoordW);
+        cfg.y = (r.y + dy) * 100 / Math.max(1, IKE.project.meta.localcoordH);
+      } else {
+        const cr = G.cellRect(u, ri, ci, s), b = G.nameBox(s, cr);
+        s.name.x = Math.round(b.ax + dx); s.name.y = Math.round(b.ay + dy); if (s.name.size == null) s.name.size = b.size;
+      }
     }
   }
   function applyResize(f, target, R0, R, sn) {
@@ -1767,16 +1956,19 @@ input[type=file]{padding:3px}
     const cr = G.cellRect(u, ri, ci, s);
     if (target === 'cell') G.setCellRect(u, ri, ci, s, R);
     else if (target === 'image') G.setImageRect(cr, s, Q.imageAsset(s), R);
-    else if (target === 'sprite') { const fr = G.faceRect(u); G.setSpriteRect(s, { x: R.x - fr.x, y: R.y - fr.y, w: R.w, h: R.h }); }
-    else if (target === 'name') {
-      const origin = s.name.where === 'slot' ? cr : G.faceRect(u);
-      const b0 = G.nameBox(s, origin);
+    else if (target === 'portrait' || target === 'sprite') {
+      const cfg = presentationSettings(target);
+      cfg.scaleX = Math.max(0.01, (cfg.scaleX || 1) * (R.w / Math.max(1, R0.w)));
+      cfg.scaleY = Math.max(0.01, (cfg.scaleY || 1) * (R.h / Math.max(1, R0.h)));
+    }
+    else if (target === 'name' && s.name.where === 'slot') {
+      const b0 = G.nameBox(s, cr);
       const size = IKE.clamp(Math.round(b0.size * (R.h / R0.h)), 4, 400);
       s.name.size = size;
-      const b1 = G.nameBox(s, origin); // largura nova
-      let x = R.x - origin.x, y = R.y - origin.y;
-      if (R.x !== R0.x) x = R0.x + R0.w - b1.w - origin.x;
-      if (R.y !== R0.y) y = R0.y + R0.h - b1.h - origin.y;
+      const b1 = G.nameBox(s, cr);
+      let x = R.x - cr.x, y = R.y - cr.y;
+      if (R.x !== R0.x) x = R0.x + R0.w - b1.w - cr.x;
+      if (R.y !== R0.y) y = R0.y + R0.h - b1.h - cr.y;
       s.name.x = Math.round(s.name.align === 'center' ? x + b1.w / 2 : s.name.align === 'right' ? x + b1.w : x); s.name.y = Math.round(y);
     }
   }
@@ -1852,12 +2044,12 @@ input[type=file]{padding:3px}
 
   /* ---------- largar da biblioteca / do sistema de ficheiros ---------- */
   function dropTargetOf(t) {
-    const slot = t.closest && t.closest('.slot'), face = t.closest && t.closest('.face');
-    return { slot, face };
+    const slot = t.closest && t.closest('.slot'), presentation = t.closest && t.closest('.presentation-item');
+    return { slot, presentation };
   }
   async function handleDrop(e) {
     e.preventDefault();
-    const { slot, face } = dropTargetOf(e.target);
+    const { slot, presentation } = dropTargetOf(e.target);
     world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
     const dt = e.dataTransfer;
     const raw = dt.getData('application/x-ike-item');
@@ -1872,17 +2064,18 @@ input[type=file]{padding:3px}
       return;
     }
     const files = Array.from(dt.files || []);
-    if (files.length && (slot || face)) {
-      let f;
-      if (slot) f = Q.findSlot(slot.dataset.uid, slot.dataset.sid);
-      else { const u = Q.universe(face.dataset.uid); f = u && previewSlot(u); }
-      if (!f || f.slot.kind !== 'char') return IKE.UI.toast('Larga a imagem sobre um slot com um personagem.', 'warn');
+    if (files.length && (slot || presentation)) {
+      const f = slot ? Q.findSlot(slot.dataset.uid, slot.dataset.sid) : activePreviewSlot();
+      if (!f || f.slot.kind !== 'char') return IKE.UI.toast('Seleciona primeiro um personagem para associar a imagem.', 'warn');
       try {
         const a = await IKE.Mugen.fileToAsset(files[0]);
         const id = IKE.addAsset(a);
-        if (face) f.slot.sprite.src = { type: 'asset', assetId: id }; else f.slot.image.src = { type: 'asset', assetId: id };
+        if (presentation) {
+          const ch = Q.char(f.slot.charId);
+          if (presentation.dataset.target === 'portrait') ch.assets.big = id; else ch.assets.stand = id;
+        } else f.slot.image.src = { type: 'asset', assetId: id };
         select(f.u.id, f.slot.id, true);
-        IKE.commit(face ? 'Substituir sprite' : 'Substituir imagem do slot');
+        IKE.commit(presentation ? (presentation.dataset.target === 'portrait' ? 'Substituir retrato global' : 'Substituir sprite global') : 'Substituir imagem do slot');
       } catch (err) { IKE.UI.toast(err.message, 'err'); }
     }
   }
@@ -1914,8 +2107,8 @@ input[type=file]{padding:3px}
       }
       const hdr = e.target.closest('.u-head');
       if (hdr) { selectUniverse(hdr.dataset.uid); return; }
-      const fc = e.target.closest('.face');
-      if (fc) { ui.selUniverse = fc.dataset.uid; return; }
+        const globalItem = e.target.closest('.presentation-item');
+      if (globalItem && ui.sel) { ui.target = globalItem.dataset.target; refreshPresentation(); IKE.bus.emit('select'); return; }
     });
     world.addEventListener('dblclick', (e) => {
       const hdr = e.target.closest('.u-head');
@@ -1935,13 +2128,13 @@ input[type=file]{padding:3px}
     });
     // largar
     world.addEventListener('dragover', (e) => {
-      const { slot, face } = dropTargetOf(e.target);
+      const { slot, presentation } = dropTargetOf(e.target);
       const t = e.dataTransfer && e.dataTransfer.types ? Array.from(e.dataTransfer.types) : [];
       if (!(t.includes('application/x-ike-item') || t.includes('Files'))) return;
-      if (!slot && !face) return;
+      if (!slot && !presentation) return;
       e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
       world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
-      (slot || face).classList.add('drop');
+      (slot || presentation).classList.add('drop');
     });
     world.addEventListener('dragleave', (e) => { if (!world.contains(e.relatedTarget)) world.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop')); });
     world.addEventListener('drop', handleDrop);
@@ -2164,8 +2357,7 @@ input[type=file]{padding:3px}
       try {
         const rep = IKE.Export.importLayoutLua(text);
         IKE.commit('Importar select_layout.lua');
-        if (rep.preservedOnly) UI.toast('Este .lua não usa o esquema "ikemen-select-layout": foi guardado intacto (' + rep.extras + ' entradas) e será reescrito na exportação, mas não alterou a grelha.', 'warn');
-        else UI.toast('select_layout.lua importado: ' + rep.universes + ' universos, ' + rep.slots + ' slots' + (rep.extras ? ', ' + rep.extras + ' chave(s) extra preservada(s)' : '') + '.', 'ok');
+        UI.toast('select_layout.lua do motor importado: ' + rep.universes + ' universos, ' + rep.slots + ' células, ' + rep.characters + ' personagem(ns) configurado(s)' + (rep.extras ? ', ' + rep.extras + ' campo(s) extra preservado(s)' : '') + '. Funções originais mantidas.', 'ok');
       } catch (e) { const p = JSON.parse(snapshot); Object.assign(IKE.project, p); throw e; }
     } catch (e) { UI.toast('select_layout.lua: ' + e.message, 'err'); }
   };
@@ -2190,12 +2382,13 @@ input[type=file]{padding:3px}
   };
   A.exportSelectDef = () => { IKE.download('select.def', IKE.Export.selectDef(), 'text/plain;charset=utf-8'); UI.toast('select.def exportado. ' + (IKE.project.raw.selectDef ? 'Linhas fora das entradas preservadas do original.' : 'Sem original importado: foi gerado um ficheiro mínimo.'), 'ok'); };
   A.exportLayoutLua = () => {
-    const r = IKE.Export.layoutLua();
-    IKE.download('select_layout.lua', r.text, 'text/plain;charset=utf-8');
-    const n = Object.keys(r.assetNames).length;
-    UI.toast('select_layout.lua exportado.' + (n ? ' Usa imagens personalizadas: exporta o pacote ZIP para levar as ' + n + ' imagem(ns) em select_assets/.' : ''), 'ok');
+    try {
+      const r = IKE.Export.layoutLua();
+      IKE.download('select_layout.lua', r.text, 'text/plain;charset=utf-8');
+      UI.toast('select_layout.lua exportado. O código original do motor foi preservado; foram atualizadas a grelha, os personagens e a apresentação global.', 'ok');
+    } catch (e) { UI.toast(e.message, 'warn'); }
   };
-  A.exportPackage = () => { IKE.download('ikemen-select-' + stamp() + '.zip', IKE.Export.buildPackage(), 'application/zip'); UI.toast('Pacote ZIP exportado (select.def, select_layout.lua, projeto JSON e select_assets/).', 'ok'); };
+  A.exportPackage = () => { try { IKE.download('ikemen-select-' + stamp() + '.zip', IKE.Export.buildPackage(), 'application/zip'); UI.toast('Pacote ZIP exportado (select.def, select_layout.lua original preservado e projeto JSON).', 'ok'); } catch (e) { UI.toast(e.message, 'warn'); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2389,7 +2582,7 @@ input[type=file]{padding:3px}
     ib.appendChild(row2(field('X (desloc.)', num(() => s.image.dx, (v) => { s.image.dx = v; }, { live, label: 'Imagem X' })), field('Y (desloc.)', num(() => s.image.dy, (v) => { s.image.dy = v; }, { live, label: 'Imagem Y' }))));
     ib.appendChild(row2(field('Largura', num(() => s.image.w, (v) => { s.image.w = v; }, { live, nullable: true, min: 1, ph: ir.w / (s.image.scale / 100), label: 'Imagem largura' })), field('Altura', num(() => s.image.h, (v) => { s.image.h = v; }, { live, nullable: true, min: 1, ph: ir.h / (s.image.scale / 100), label: 'Imagem altura' }))));
     ib.appendChild(row2(field('Tamanho %', num(() => s.image.scale, (v) => { s.image.scale = v; }, { live, min: 1, label: 'Imagem tamanho' })), field('Ajuste', sel([['contain', 'Conter'], ['cover', 'Cobrir'], ['stretch', 'Esticar'], ['none', 'Tamanho natural']], s.image.fit, (v) => { s.image.fit = v; live(); IKE.commitQuiet('Ajuste da imagem'); }))));
-    ib.appendChild(hint(asI ? 'Imagem original: ' + asI.w + '×' + asI.h + ' px.' : 'Sem imagem para este personagem.'));
+    ib.appendChild(hint((asI ? 'Imagem original: ' + asI.w + '×' + asI.h + ' px. ' : 'Sem imagem para este personagem. ') + 'Esta edição da miniatura é uma pré-visualização do editor; o motor usa o retrato pequeno do personagem carregado no SFF.'));
     body.appendChild(section('Imagem do slot', 'image', ib, () => { s.image = IKE.defaults.image(); IKE.commit('Repor imagem'); }));
 
     /* --- nome --- */
@@ -2397,26 +2590,16 @@ input[type=file]{padding:3px}
     const cont = s.name.where === 'slot' ? cr : G.faceRect(u), nbx = G.nameBox(s, cont);
     nb.appendChild(field('Visível', chk(() => s.name.visible, (v) => { s.name.visible = v; }, live, 'Nome visível'), 'inline'));
     nb.appendChild(field('Texto', txt(() => s.name.text, (v) => { s.name.text = v === '' ? null : v; }, live, Q.displayName({ ...s, name: { ...s.name, text: null } }) || 'nome', 'Texto do nome')));
-    nb.appendChild(field('Mostrar em', sel([['face', 'Janela de apresentação'], ['slot', 'Dentro do slot']], s.name.where, (v) => { s.name.where = v; s.name.x = null; s.name.y = null; s.name.size = null; IKE.commit('Local do nome'); })));
+    nb.appendChild(field('Mostrar em', sel([['face', 'Apresentação global'], ['slot', 'Dentro do slot (pré-visualização)']], s.name.where, (v) => { s.name.where = v; s.name.x = null; s.name.y = null; s.name.size = null; IKE.commit('Local do nome'); })));
     nb.appendChild(row2(field('X', num(() => s.name.x, (v) => { s.name.x = v; }, { live, nullable: true, ph: nbx.ax, label: 'Nome X' })), field('Y', num(() => s.name.y, (v) => { s.name.y = v; }, { live, nullable: true, ph: nbx.ay, label: 'Nome Y' }))));
     nb.appendChild(row2(field('Tamanho (px)', num(() => s.name.size, (v) => { s.name.size = v; }, { live, nullable: true, min: 4, ph: nbx.size, label: 'Nome tamanho' })), field('Alinhar', sel([['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']], s.name.align, (v) => { s.name.align = v; live(); IKE.commitQuiet('Alinhamento do nome'); }))));
     const cl = h('input'); cl.type = 'color'; cl.value = s.name.color; cl.oninput = () => { s.name.color = cl.value; live(); }; cl.onchange = () => IKE.commitQuiet('Cor do nome');
     nb.appendChild(row2(field('Cor', cl), field('Negrito', chk(() => s.name.bold, (v) => { s.name.bold = v; }, live, 'Negrito'), 'inline')));
-    nb.appendChild(hint('Posição relativa ' + (s.name.where === 'slot' ? 'à célula.' : 'à janela de apresentação do universo.')));
+    nb.appendChild(hint(s.name.where === 'slot' ? 'O nome dentro da célula é apenas uma pré-visualização do editor.' : 'A posição efetiva do nome é global e é ajustada no separador Apresentação.'));
     body.appendChild(section('Nome', 'name', nb, () => { s.name = IKE.defaults.name(); IKE.commit('Repor nome'); }));
 
     /* --- sprite de apresentação --- */
-    const asS = Q.spriteAsset(s);
-    const sb = h('div');
-    if (!u.face.show) sb.appendChild(hint('A janela de apresentação deste universo está escondida (separador Universo).'));
-    const fr = G.faceRect(u), sr = G.spriteRect(fr, s, asS);
-    sb.appendChild(field('Visível', chk(() => s.sprite.visible, (v) => { s.sprite.visible = v; }, live, 'Sprite visível'), 'inline'));
-    sb.appendChild(srcControls(f, 'sprite'));
-    sb.appendChild(row2(field('X', num(() => s.sprite.x, (v) => { s.sprite.x = v; }, { live, nullable: true, ph: sr.x, label: 'Sprite X' })), field('Y', num(() => s.sprite.y, (v) => { s.sprite.y = v; }, { live, nullable: true, ph: sr.y, label: 'Sprite Y' }))));
-    sb.appendChild(row2(field('Largura', num(() => s.sprite.w, (v) => { s.sprite.w = v; }, { live, nullable: true, min: 1, ph: sr.w / (s.sprite.scale / 100), label: 'Sprite largura' })), field('Altura', num(() => s.sprite.h, (v) => { s.sprite.h = v; }, { live, nullable: true, min: 1, ph: sr.h / (s.sprite.scale / 100), label: 'Sprite altura' }))));
-    sb.appendChild(row2(field('Tamanho %', num(() => s.sprite.scale, (v) => { s.sprite.scale = v; }, { live, min: 1, label: 'Sprite tamanho' })), field('Espelhar', chk(() => s.sprite.flip, (v) => { s.sprite.flip = v; }, live, 'Espelhar sprite'), 'inline')));
-    sb.appendChild(hint(asS ? 'Imagem original: ' + asS.w + '×' + asS.h + ' px. Posição relativa à janela de apresentação.' : 'Sem imagem para o sprite.'));
-    body.appendChild(section('Sprite de apresentação', 'sprite', sb, () => { s.sprite = IKE.defaults.sprite(); IKE.commit('Repor sprite'); }));
+    body.appendChild(hint('O sprite de apresentação não é configurado por universo nem por slot. Seleciona o separador Apresentação para posicionar e redimensionar o único sprite global; a imagem usada vem do personagem selecionado (Action 0 / SFF).'));
   }
 
   /* ================= separador UNIVERSO ================= */
@@ -2450,14 +2633,7 @@ input[type=file]{padding:3px}
     g2.appendChild(hint('Slots com tamanho/posição próprios (separador Slot) não são afetados por estes valores.'));
     body.appendChild(g2);
 
-    const fr = G.faceRect(u);
-    const g3 = h('div', 'sect'); g3.appendChild(h('div', 'sect-h', 'Janela de apresentação (face)'));
-    g3.appendChild(field('Mostrar', chk(() => u.face.show, (v) => { u.face.show = v; }, live, 'Mostrar face'), 'inline'));
-    g3.appendChild(row2(field('X', num(() => u.face.x, (v) => { u.face.x = v; }, { live, nullable: true, ph: fr.x, label: 'Face X' })), field('Y', num(() => u.face.y, (v) => { u.face.y = v; }, { live, nullable: true, ph: fr.y, label: 'Face Y' }))));
-    g3.appendChild(row2(field('Largura', num(() => u.face.w, (v) => { u.face.w = v; }, { live, nullable: true, min: 20, ph: fr.w, label: 'Face largura' })), field('Altura', num(() => u.face.h, (v) => { u.face.h = v; }, { live, nullable: true, min: 20, ph: fr.h, label: 'Face altura' }))));
-    g3.appendChild(field('Cortar o que sai da janela', chk(() => u.face.clip, (v) => { u.face.clip = v; }, live, 'Cortar face'), 'inline'));
-    g3.appendChild(hint('Mostra o sprite e o nome do slot selecionado deste universo.'));
-    body.appendChild(g3);
+    body.appendChild(hint('Os universos contêm apenas a grelha de seleção. O retrato grande, o nome e o sprite são elementos globais únicos, iguais aos do jogo; ajusta-os no separador Apresentação.'));
 
     const ac = h('div', 'btnrow');
     ac.append(btn('↑ Subir', () => A().moveUniverse(u.id, -1)), btn('↓ Descer', () => A().moveUniverse(u.id, 1)), btn('Duplicar', () => A().duplicateUniverse(u.id)), btn('Apagar universo', () => A().deleteUniverse(u.id), 'danger'));
@@ -2490,12 +2666,37 @@ input[type=file]{padding:3px}
       if (a) bb.appendChild(btn('Limpar', () => { c.assets[k] = null; IKE.commit('Limpar imagem do personagem'); }, 'mini'));
       r.appendChild(bb); sec.appendChild(r);
     });
-    sec.appendChild(hint('Estas são as imagens "automáticas" usadas por todos os slots com este personagem (a menos que o slot defina as suas próprias).'));
+    sec.appendChild(hint('O retrato pequeno (9000,0) é a miniatura dos slots. O retrato grande (9000,1) e o sprite de pé (Action 0) alimentam a única apresentação global, visível uma vez no ecrã e partilhada por todos os universos.'));
     body.appendChild(sec);
     const ac = h('div', 'btnrow');
     const f = Q.selected();
     ac.append(btn('Colocar no slot selecionado', () => { if (!f) return UI().toast('Seleciona primeiro um slot.', 'warn'); IKE.ops.assignChar(f.slot, c.id); IKE.commit('Atribuir personagem'); }, 'primary'), btn('Remover da biblioteca', () => A().removeChar(c.id), 'danger'));
     body.appendChild(ac);
+  }
+
+  /* ================= apresentação global ================= */
+  function presentationTab(body) {
+    const P = IKE.project, p = P.presentation, live = () => IKE.Scene.renderAll();
+    body.appendChild(h('div', 'crumb', 'Apresentação global · partilhada por todos os universos'));
+    body.appendChild(hint('A imagem 10.png corresponde a esta estrutura: um único retrato grande e um único sprite do personagem selecionado. As posições são percentagens do localcoord; escala 1 = tamanho original definido pelo screenpack.'));
+    const portrait = h('div', 'sect'); portrait.appendChild(h('div', 'sect-h', 'Retrato grande do personagem'));
+    portrait.appendChild(row2(field('X (%)', num(() => p.characterImage.x, (v) => { p.characterImage.x = v; }, { live, label: 'Retrato X' })), field('Y (%)', num(() => p.characterImage.y, (v) => { p.characterImage.y = v; }, { live, label: 'Retrato Y' }))));
+    portrait.appendChild(row2(field('Escala X', num(() => p.characterImage.scaleX, (v) => { p.characterImage.scaleX = v; }, { live, min: 0.01, step: 0.05, label: 'Escala X do retrato' })), field('Escala Y', num(() => p.characterImage.scaleY, (v) => { p.characterImage.scaleY = v; }, { live, min: 0.01, step: 0.05, label: 'Escala Y do retrato' }))));
+    portrait.appendChild(btn('Editar retrato no ecrã', () => { if (!ui.sel) return UI().toast('Seleciona primeiro um personagem num slot.', 'warn'); ui.target = 'portrait'; IKE.Scene.renderAll(); render(); }, 'mini'));
+    portrait.appendChild(hint('Fonte: retrato grande do personagem (normalmente sprite 9000,1). O editor apresenta apenas uma imagem, não uma janela por universo.'));
+    body.appendChild(portrait);
+    const sprite = h('div', 'sect'); sprite.appendChild(h('div', 'sect-h', 'Sprite de pé do personagem'));
+    sprite.appendChild(row2(field('X (%)', num(() => p.playerFace.x, (v) => { p.playerFace.x = v; }, { live, nullable: true, ph: 70, label: 'Sprite X' })), field('Y (%)', num(() => p.playerFace.y, (v) => { p.playerFace.y = v; }, { live, nullable: true, ph: 2, label: 'Sprite Y' }))));
+    sprite.appendChild(row2(field('Escala X', num(() => p.playerFace.scaleX, (v) => { p.playerFace.scaleX = v; }, { live, min: 0.01, step: 0.05, label: 'Escala X do sprite' })), field('Escala Y', num(() => p.playerFace.scaleY, (v) => { p.playerFace.scaleY = v; }, { live, min: 0.01, step: 0.05, label: 'Escala Y do sprite' }))));
+    sprite.appendChild(btn('Editar sprite no ecrã', () => { if (!ui.sel) return UI().toast('Seleciona primeiro um personagem num slot.', 'warn'); ui.target = 'sprite'; IKE.Scene.renderAll(); render(); }, 'mini'));
+    sprite.appendChild(hint('Fonte: sprite de pé do personagem (Action 0 / SFF). X/Y vazios mantêm a posição automática do screenpack até serem editados.'));
+    body.appendChild(sprite);
+    const name = h('div', 'sect'); name.appendChild(h('div', 'sect-h', 'Nome do personagem'));
+    name.appendChild(row2(field('X (%)', num(() => p.characterName.x, (v) => { p.characterName.x = v; }, { live, label: 'Nome X' })), field('Y (%)', num(() => p.characterName.y, (v) => { p.characterName.y = v; }, { live, label: 'Nome Y' }))));
+    name.appendChild(row2(field('Offset X', num(() => p.characterName.offsetX, (v) => { p.characterName.offsetX = v; }, { live, label: 'Offset X do nome' })), field('Offset Y', num(() => p.characterName.offsetY, (v) => { p.characterName.offsetY = v; }, { live, label: 'Offset Y do nome' }))));
+    name.appendChild(btn('Editar nome no ecrã', () => { if (!ui.sel) return UI().toast('Seleciona primeiro um personagem num slot.', 'warn'); ui.target = 'name'; IKE.Scene.renderAll(); render(); }, 'mini'));
+    name.appendChild(hint('O texto é fornecido pelo screenpack/Ikemen. Aqui ajustas a posição global do nome, não uma cópia por universo.'));
+    body.appendChild(name);
   }
 
   /* ================= separador PROJETO ================= */
@@ -2519,7 +2720,7 @@ input[type=file]{padding:3px}
     const pr = h('div', 'sect'); pr.appendChild(h('div', 'sect-h', 'Dados importados (preservados)'));
     const sd = P.raw.selectDef, lu = P.raw.layoutLua, sy = P.raw.systemDef;
     pr.appendChild(h('p', 'muted', 'select.def original: ' + (sd ? sd.text.split(/\r?\n/).length + ' linhas guardadas — só as entradas de [Characters] são reescritas.' : 'nenhum (será gerado um ficheiro mínimo).')));
-    pr.appendChild(h('p', 'muted', 'select_layout.lua: ' + (lu ? (lu.extra ? lu.extra.length : 0) + ' chave(s) desconhecida(s) preservada(s).' : 'nenhum importado.')));
+    pr.appendChild(h('p', 'muted', 'select_layout.lua: ' + (lu ? 'script original carregado; funções preservadas e tabela de configuração editável.' : 'nenhum importado. Importa o ficheiro completo do motor antes de exportar.')));
     pr.appendChild(h('p', 'muted', 'system.def: ' + (sy ? 'lido (' + [sy.columns && sy.columns + '×' + sy.rows, sy.cellSize && 'cell ' + sy.cellSize.join('×')].filter(Boolean).join(', ') + ').' : 'não importado.')));
     const bb = h('div', 'btnrow');
     if (sd) bb.appendChild(btn('Esquecer select.def original', () => { P.raw.selectDef = null; IKE.commit('Esquecer select.def'); }, 'mini'));
@@ -2529,14 +2730,14 @@ input[type=file]{padding:3px}
   }
 
   /* ================= render do painel ================= */
-  const TABS = [['slot', 'Slot'], ['universe', 'Universo'], ['char', 'Personagem'], ['project', 'Projeto']];
+  const TABS = [['slot', 'Slot'], ['universe', 'Universo'], ['presentation', 'Apresentação'], ['char', 'Personagem'], ['project', 'Projeto']];
   function render() {
     const tabs = document.getElementById('tabs'), body = document.getElementById('props-body');
     const scroll = body.scrollTop;
     tabs.textContent = '';
     TABS.forEach(([k, l]) => { const b = h('button', 'tab' + (ui.tab === k ? ' on' : ''), l); b.onclick = () => { ui.tab = k; render(); }; tabs.appendChild(b); });
     body.textContent = '';
-    ({ slot: slotTab, universe: universeTab, char: charTab, project: projectTab })[ui.tab](body);
+    ({ slot: slotTab, universe: universeTab, presentation: presentationTab, char: charTab, project: projectTab })[ui.tab](body);
     body.scrollTop = scroll;
   }
 
@@ -2617,29 +2818,32 @@ input[type=file]{padding:3px}
 
   /* ---------- integração (honestidade sobre o que funciona onde) ---------- */
   const ROWS = [
-    ['Lista de personagens por slot / ordem', 'sim', 'select.def', 'O motor lê a ordem (grelha única).'],
-    ['Slots Random e vazios', 'sim', 'select.def', 'randomselect / empty — nativo.'],
-    ['Parâmetros por personagem (stage, order, music…)', 'sim', 'select.def', 'Preservados tal como estão (campo de texto).'],
-    ['Universos (nome, ordem, tamanho)', 'sim', 'parcial', 'select.def: só comentários ;@universe + células "empty" de preenchimento. O motor vê UMA grelha. Estrutura completa vai para o .lua.'],
-    ['Linhas com nº diferente de slots', 'sim', 'parcial', 'Preenchidas com "empty" até à largura máxima (ver ;@ike-grid).'],
-    ['Posição/tamanho individual de cada célula', 'sim', 'select_layout.lua', 'O motor só tem cell.size / cell.spacing globais no system.def. Requer implementação no motor.'],
-    ['Imagem do slot (origem, X/Y, L/A, ajuste)', 'sim', 'select_layout.lua', 'O motor usa portrait.spr (9000,0) com escala global. Requer implementação no motor.'],
-    ['Nome (posição, tamanho, cor)', 'sim', 'select_layout.lua', 'O motor usa p1.name.* globais. Requer implementação no motor.'],
-    ['Sprite de apresentação (posição, tamanho)', 'sim', 'select_layout.lua', 'O motor usa p1.face.* globais. Requer implementação no motor.'],
-    ['Imagens personalizadas (PNG/JPG/WebP)', 'sim', 'ZIP / .lua', 'Exportadas em select_assets/ no pacote ZIP; o motor não as carrega ainda.'],
-    ['Leitura de .sff v1 (retratos)', 'sim', '—', 'Só no editor (pré-visualização). v2: RLE5/LZ5/PNG8 não suportados.'],
+    ['Personagens por universo e posição do slot', 'sim', 'select_layout.lua', 'layout.characters é carregado por layout.loadCharacters(); os caminhos .def são relativos a chars/.'],
+    ['Slots Random', 'pré-visualização', 'JSON do projeto', 'A API atual cria dummyslot para posições sem personagem; não exporta Random como seleção aleatória.'],
+    ['Scroll vertical entre universos/grupos', 'sim', 'select_layout.lua', 'As funções originais de scroll são mantidas quando a tabela é exportada.'],
+    ['Universos, colunas, linhas e espaçamento entre grupos', 'sim', 'select_layout.lua', 'Configurados por grid.groupColumns, groupRows, groupCount e groupGapY. O motor usa uma grelha uniforme.'],
+    ['Posição/tamanho individual de cada célula', 'pré-visualização', 'JSON do projeto', 'O motor aplica tamanho e espaçamento globais; os ajustes individuais do editor não são consumidos pelo Lua atual.'],
+    ['Miniatura de cada slot', 'pré-visualização', 'SFF do personagem', 'No jogo a célula usa o retrato pequeno do personagem (normalmente 9000,0); a miniatura personalizada do editor não é exportada.'],
+    ['Retrato grande global', 'sim', 'select_layout.lua', 'characterImage.position e characterImage.scale controlam uma única imagem do personagem selecionado.'],
+    ['Sprite global de pé', 'sim', 'select_layout.lua', 'elements.playerFace.position e scale controlam um único sprite do personagem selecionado.'],
+    ['Nome global do personagem', 'sim', 'select_layout.lua', 'characterName.position e offset controlam a posição global do nome.'],
+    ['Imagens externas PNG/JPG/WebP', 'pré-visualização', 'JSON do projeto', 'São guardadas no projeto do editor; o motor atual continua a carregar os sprites dos ficheiros SFF dos personagens.'],
+    ['Leitura de .sff v1/v2', 'sim', 'Editor', 'Usada para pré-visualizar retratos e sprites; RLE5/LZ5/PNG8 ainda não são suportados pelo leitor.'],
   ];
   function showIntegration() {
     const body = h('div');
-    body.appendChild(h('p', 'hint', 'O Ikemen GO ainda NÃO lê o select_layout.lua. Hoje o que o motor aproveita é o select.def (ordem dos personagens). O resto é pré-visualizado e exportado, mas depende de implementação futura no motor.'));
+    body.appendChild(h('p', 'hint', 'Esta versão do motor já integra external/script/select_layout.lua: carrega layout.characters, aplica as configurações globais do retrato/nome/sprite e mantém as funções de grelha e scroll. Algumas opções detalhadas do editor continuam a ser apenas pré-visualização e estão identificadas na tabela.'));
     const t = h('table', 'itable');
     t.innerHTML = '<thead><tr><th>Funcionalidade</th><th>No editor</th><th>Exportado em</th><th>No motor / notas</th></tr></thead>';
     const tb = h('tbody');
     ROWS.forEach((r) => {
       const tr = h('tr');
-      tr.appendChild(h('td', '', r[0])); tr.appendChild(h('td', 'ok', '✔ funciona'));
-      tr.appendChild(h('td', r[2] === 'select.def' ? 'ok' : 'warn', r[2]));
-      const n = h('td', r[2] === 'select.def' ? 'ok' : 'bad', (r[2] === 'select.def' ? '✔ ' : r[2] === '—' ? '' : '✘ ') + r[3]); tr.appendChild(n);
+      tr.appendChild(h('td', '', r[0])); tr.appendChild(h('td', r[1] === 'sim' ? 'ok' : 'warn', r[1] === 'sim' ? '✔ funciona' : 'pré-visualização'));
+      const exportOk = r[2] === 'select.def' || r[2] === 'select_layout.lua' || r[2] === 'Editor';
+      tr.appendChild(h('td', exportOk ? 'ok' : 'warn', r[2]));
+      const statusClass = r[1] === 'sim' ? 'ok' : 'warn';
+      const statusPrefix = r[1] === 'sim' ? '✔ ' : '⚠ ';
+      const n = h('td', statusClass, statusPrefix + r[3]); tr.appendChild(n);
       tb.appendChild(tr);
     });
     t.appendChild(tb); body.appendChild(t);
