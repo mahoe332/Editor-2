@@ -2657,6 +2657,11 @@ function start.f_updateDrawList()
 							}
 						end
 					end
+					-- Transformação exclusiva da imagem do personagem dentro do slot.
+					-- Não modifica a célula, o cursor, os espaçamentos ou a grelha.
+					if not loadingPortrait then
+						selectLayout.applySlotPortraitTransform(item, motif)
+					end
 					table.insert(drawList, item)
 					local grid = main.t_selGrid[cellIndex]
 					local hasMultipleChars = grid ~= nil and #grid.chars > 1
