@@ -45,31 +45,32 @@ local layout = {
   },
     -- scale = escala dos elementos internos dos slots.
   slots = {
+ slots = {
     -- 3. SLOTS: posição inicial, tamanho e escala das células da grelha.
-    position = { 50, 50 },
+    position = { 20, 50 },
     size = nil,
     -- position = margem interna {X,Y}; size = {largura,altura} ou nil automático.
     scale = { 1, 1 },
-  },
+},
     -- Imagem pequena desenhada dentro de cada slot (independente da grelha).
-  -- positionOffset é uma percentagem do tamanho do slot; scale é um multiplicador.
+  -- positionOffset é uma percentagem do tamanho do slot; scale é um multiplicador. (NAO MEXER MAIS NESSA MERDA)
   slotPortrait = {
     positionOffset = { 0, 0 },
-    scale = { 1, 1 },
+    scale = { 1.75, 2.1 },
   },
   -- flat = true remove inclinação/perspetiva no desenho do motor.
-  -- Imagem principal/retrato (normalmente rosto). Escala X/Y independente.
+  -- Imagem Sprite. Escala X/Y independente.
   characterImage = {
-    -- Retrato principal numa área retangular próxima do centro do ecrã.
+    -- Sprite do personagem
     -- A posição é o centro da área; escala independente da grelha.
-    position = { 58, 24 },
-    scale = { 0.65, 0.65 },
+    position = { 48.8, 61.5 },
+    scale = { 1.5, 1.5 },
     flat = true,
   },
     -- position = posição absoluta; offset = correção adicional {X,Y}.
   characterName = {
     -- Nome apresentado abaixo do sprite do personagem.
-    position = { 58, 90 },
+    position = { 46, 69 },
     offset = { 0, 0 },
   },
     -- 6. CURSOR: deslocamento e tamanho do cursor de seleção.
@@ -80,11 +81,11 @@ local layout = {
     -- position=nil mantém a posição definida pelo screenpack.
   elements = {
     -- 7. ELEMENTOS ADICIONAIS DO ECRÃ.
-    -- Sprite secundário (normalmente corpo inteiro), com posição e escala próprias.
+    -- IMAGEM GRANDE DO PERSONAGEM.
     characterSprite = {
       -- Sprite/corpo do personagem imediatamente abaixo do retrato principal.
-      position = { 58, 62 },
-      scale = { 0.6, 0.6 },
+      position = { 45, 1.5 },
+      scale = { 0.26, 0.3 }, --(NAO MUDAR)
       flat = true,
     },
     -- Alias de compatibilidade com screenpacks/configurações antigas.
@@ -632,7 +633,7 @@ function layout.apply(motif, totalCells)
     si.columns = cols
     si.rows = rows
     local padX, padY = layout.slots.position[1], layout.slots.position[2]
-    local gapX, gapY = layout.grid.gap[1], layout.grid.gap[2]
+    local padRightX = layout.slots.rightPadding or padX    local gapX, gapY = layout.grid.gap[1], layout.grid.gap[2]
     local groupGapY = layout.grid.groupGapY
 
     local slotW, slotH
@@ -641,7 +642,7 @@ function layout.apply(motif, totalCells)
     elseif layout.grid.slotSize ~= nil then
         slotW, slotH = layout.grid.slotSize[1], layout.grid.slotSize[2]
     else
-        slotW = math.max(1, (panelW - padX * 2 - gapX * (cols - 1)) / cols)
+        slotW = math.max(1, (panelW - padX - padRightX - gapX * (cols - 1)) / cols)
         slotH = math.max(1, (panelH - padY * 2 - gapY * (visibleRows - 1) - math.floor((visibleRows - 1) / layout.grid.groupRows) * groupGapY) / visibleRows)
     end
 
@@ -778,8 +779,7 @@ function layout.drawGroupLabels(motif)
     end
 
     local sprite = name.TextSpriteData
-    local headingX = state.panel.x + 12
-
+    local headingX = state.panel.x + 1
     for group = 0, layout.grid.groupCount - 1 do
         local firstRow = group * state.groupRows
         local groupOffset = firstRow * (state.slots.height + state.slots.gapY)
@@ -787,7 +787,7 @@ function layout.drawGroupLabels(motif)
         local universe = layout.editor and layout.editor.universes and layout.editor.universes[group + 1]
         local offsetX = universe and type(universe.offsetX) == "number" and universe.offsetX or 0
         local offsetY = universe and type(universe.offsetY) == "number" and universe.offsetY or 0
-        local headingY = motif.select_info.pos[2] + groupOffset - 28 + offsetY * state.screenH / 100
+        local headingY = motif.select_info.pos[2] + groupOffset - 7 + offsetY * state.screenH / 100
 
         -- Reset only mutable text/position, then set an absolute position.
         textImgReset(sprite, {"pos", "text", "scale"})
