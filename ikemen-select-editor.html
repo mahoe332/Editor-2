@@ -2098,8 +2098,8 @@ input[type=file]{padding:3px}
       }
       const hdr = e.target.closest('.u-head');
       if (hdr) { selectUniverse(hdr.dataset.uid); return; }
-      const globalItem = e.target.closest('.presentation-item');
-      if (globalItem && ui.sel) { ui.target = globalItem.dataset.target; IKE.bus.emit('select'); return; }
+        const globalItem = e.target.closest('.presentation-item');
+      if (globalItem && ui.sel) { ui.target = globalItem.dataset.target; refreshPresentation(); IKE.bus.emit('select'); return; }
     });
     world.addEventListener('dblclick', (e) => {
       const hdr = e.target.closest('.u-head');
@@ -2830,8 +2830,11 @@ input[type=file]{padding:3px}
     ROWS.forEach((r) => {
       const tr = h('tr');
       tr.appendChild(h('td', '', r[0])); tr.appendChild(h('td', r[1] === 'sim' ? 'ok' : 'warn', r[1] === 'sim' ? '✔ funciona' : 'pré-visualização'));
-      tr.appendChild(h('td', r[2] === 'select.def' ? 'ok' : 'warn', r[2]));
-      const n = h('td', r[2] === 'select.def' ? 'ok' : 'bad', (r[2] === 'select.def' ? '✔ ' : r[2] === '—' ? '' : '✘ ') + r[3]); tr.appendChild(n);
+      const exportOk = r[2] === 'select.def' || r[2] === 'select_layout.lua' || r[2] === 'Editor';
+      tr.appendChild(h('td', exportOk ? 'ok' : 'warn', r[2]));
+      const statusClass = r[1] === 'sim' ? 'ok' : 'warn';
+      const statusPrefix = r[1] === 'sim' ? '✔ ' : '⚠ ';
+      const n = h('td', statusClass, statusPrefix + r[3]); tr.appendChild(n);
       tb.appendChild(tr);
     });
     t.appendChild(tb); body.appendChild(t);
