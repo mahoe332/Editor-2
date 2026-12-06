@@ -886,13 +886,11 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 		local v = t_portraits[idx]
 		local data, drawParams, skipOffset = getPortraitDrawData(v, side, idx, params, dataField)
 		if not v[skipField] and data ~= nil then
-			selectLayout.applyPortraitTransform(data, subname == 'face2' and 'playerFace' or 'characterImage')
+			local portraitLayer = subname == 'face2' and 'characterSprite' or 'characterImage'
 			local editorPosition = nil
 			if t == motif.select_info and side == 1 and idx == 1 then
-				editorPosition = selectLayout.getPortraitPosition(
-					subname == 'face2' and 'playerFace' or 'characterImage',
-					motif
-				)
+				editorPosition = selectLayout.getPortraitPosition(portraitLayer, motif)
+				selectLayout.applyPortraitTransform(data, portraitLayer)
 			end
 			main.f_animPosDraw(
 				data,
@@ -923,13 +921,11 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 		local offsetKey = 'select_info.p' .. pn .. '.face.offset'
 		local data, drawParams, skipOffset = getPortraitDrawData(v, side, member, params, dataField)
 		if member <= paramsSide.num and not v[skipField] and data ~= nil then
-			selectLayout.applyPortraitTransform(data, subname == 'face2' and 'playerFace' or 'characterImage')
+			local portraitLayer = subname == 'face2' and 'characterSprite' or 'characterImage'
 			local editorPosition = nil
 			if t == motif.select_info and side == 1 and member == 1 then
-				editorPosition = selectLayout.getPortraitPosition(
-					subname == 'face2' and 'playerFace' or 'characterImage',
-					motif
-				)
+				editorPosition = selectLayout.getPortraitPosition(portraitLayer, motif)
+				selectLayout.applyPortraitTransform(data, portraitLayer)
 			end
 			main.f_animPosDraw(
 				data,
