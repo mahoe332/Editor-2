@@ -89,11 +89,12 @@ input[type=file]{padding:3px}
 .presentation-item .presentation-label{position:absolute;left:0;bottom:100%;font-size:10px;color:#9eadd0;white-space:nowrap;pointer-events:none}
 .presentation-item .presentation-empty{font-size:11px;color:#65708a;text-align:center;padding:5px;pointer-events:none}
 .presentation-name{position:absolute;white-space:nowrap;line-height:1.3;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;color:#fff;pointer-events:none}
+.presentation-name.active{pointer-events:auto;cursor:move;outline:1px dashed #ffd166;outline-offset:2px}
 .presentation-item.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .selbox{position:absolute;border:1px solid #ffd166;pointer-events:none;z-index:20;outline:1px dashed rgba(255,209,102,.4)}
 .selbox.editing{pointer-events:auto;cursor:move}
 .selbox-tag{position:absolute;left:0;bottom:100%;font-size:calc(10px*var(--inv,1));white-space:nowrap;background:#ffd166;color:#000;padding:0 3px;pointer-events:none}
-.handle{position:absolute;width:calc(9px*var(--inv,1));height:calc(9px*var(--inv,1));background:#ffd166;border:1px solid #000;margin:calc(-4.5px*var(--inv,1))}
+.handle{position:absolute;width:calc(13px*var(--inv,1));height:calc(13px*var(--inv,1));background:#ffd166;border:1px solid #000;margin:calc(-6.5px*var(--inv,1));z-index:30;pointer-events:auto;touch-action:none}
 .h-nw{left:0;top:0;cursor:nwse-resize}.h-n{left:50%;top:0;cursor:ns-resize}.h-ne{left:100%;top:0;cursor:nesw-resize}.h-e{left:100%;top:50%;cursor:ew-resize}
 .h-se{left:100%;top:100%;cursor:nwse-resize}.h-s{left:50%;top:100%;cursor:ns-resize}.h-sw{left:0;top:100%;cursor:nesw-resize}.h-w{left:0;top:50%;cursor:ew-resize}
 /* modal, menu, toast */
@@ -951,7 +952,7 @@ input[type=file]{padding:3px}
       presentation: {
         characterImage: { x: 39.02479338842975, y: 30.375606375606374, scaleX: 1, scaleY: 1 },
         playerFace: { x: null, y: null, scaleX: 1, scaleY: 1 },
-        characterName: { x: 38.52892561983471, y: 15.475398475398475, offsetX: 0, offsetY: 0 },
+        characterName: { x: 38.52892561983471, y: 15.475398475398475, offsetX: 0, offsetY: 0, scale: 1 },
       },
       assets: {}, library: [], universes: [],
       raw: { selectDef: null, layoutLua: null, systemDef: null },
@@ -1731,7 +1732,7 @@ input[type=file]{padding:3px}
   function presentationNameRect(f) {
     const P = IKE.project, cfg = (P.presentation && P.presentation.characterName) || {};
     const s = f && f.slot, txt = s ? Q.displayName(s) : 'Nome do personagem';
-    const size = s && s.name && s.name.size != null ? s.name.size : 24;
+    const size = 24 * Math.max(0.1, Number(cfg.scale) || 1);
     const w = Math.max(60, G.textWidth(txt || 'Nome do personagem', size, true));
     return { x: P.meta.localcoordW * (cfg.x == null ? 38.52892561983471 : cfg.x) / 100, y: P.meta.localcoordH * (cfg.y == null ? 15.475398475398475 : cfg.y) / 100, w, h: size * 1.3 };
   }
@@ -1808,6 +1809,7 @@ input[type=file]{padding:3px}
     if (f && f.slot && f.slot.kind === 'char' && f.slot.name.visible) {
       const r = presentationNameRect(f), name = el('div', 'presentation-name');
       name.dataset.target = 'name'; name.textContent = Q.displayName(f.slot);
+      name.classList.toggle('active', ui.target === 'name' && ui.tool === 'edit');
       name.style.left = px(r.x); name.style.top = px(r.y); name.style.fontSize = px(r.h / 1.3);
       layer.appendChild(name);
     }
@@ -1833,7 +1835,7 @@ input[type=file]{padding:3px}
     const tag = el('div', 'selbox-tag'); tag.textContent = { cell: 'Célula', image: 'Ícone', portrait: 'Retrato', name: 'Nome', sprite: 'Sprite' }[ui.target] + ' · ' + Math.round(r.x) + ',' + Math.round(r.y) + ' · ' + Math.round(r.w) + '×' + Math.round(r.h);
     b.appendChild(tag);
     if (ui.tool === 'edit') {
-      const hs = ui.target === 'name' && f.slot.name.where !== 'slot' ? [] : ui.target === 'name' ? ['nw', 'ne', 'se', 'sw'] : HANDLES;
+      const hs = HANDLES;
       hs.forEach((h) => { const hd = el('div', 'handle h-' + h); hd.dataset.h = h; b.appendChild(hd); });
     }
     return b;
@@ -1970,6 +1972,9 @@ input[type=file]{padding:3px}
       if (R.x !== R0.x) x = R0.x + R0.w - b1.w - cr.x;
       if (R.y !== R0.y) y = R0.y + R0.h - b1.h - cr.y;
       s.name.x = Math.round(s.name.align === 'center' ? x + b1.w / 2 : s.name.align === 'right' ? x + b1.w : x); s.name.y = Math.round(y);
+    } else if (target === 'name') {
+      const cfg = IKE.project.presentation.characterName;
+      cfg.scale = IKE.clamp((Number(cfg.scale) || 1) * (R.h / Math.max(1, R0.h)), 0.1, 10);
     }
   }
 
@@ -2105,7 +2110,14 @@ input[type=file]{padding:3px}
       }
       const hdr = e.target.closest('.u-head');
       if (hdr) { selectUniverse(hdr.dataset.uid); return; }
-        const globalItem = e.target.closest('.presentation-item');
+        const globalName = e.target.closest('.presentation-name');
+      if (globalName && ui.sel) {
+        ui.target = 'name';
+        if (ui.tool === 'edit') { e.preventDefault(); refreshPresentation(); IKE.bus.emit('select'); startEditDrag(e, 'move'); }
+        else { refreshPresentation(); IKE.bus.emit('select'); }
+        return;
+      }
+      const globalItem = e.target.closest('.presentation-item');
       if (globalItem && ui.sel) {
         ui.target = globalItem.dataset.target;
         if (ui.tool === 'edit') {
@@ -2705,7 +2717,7 @@ input[type=file]{padding:3px}
     name.appendChild(row2(field('X (%)', num(() => p.characterName.x, (v) => { p.characterName.x = v; }, { live, label: 'Nome X' })), field('Y (%)', num(() => p.characterName.y, (v) => { p.characterName.y = v; }, { live, label: 'Nome Y' }))));
     name.appendChild(row2(field('Offset X', num(() => p.characterName.offsetX, (v) => { p.characterName.offsetX = v; }, { live, label: 'Offset X do nome' })), field('Offset Y', num(() => p.characterName.offsetY, (v) => { p.characterName.offsetY = v; }, { live, label: 'Offset Y do nome' }))));
     name.appendChild(btn('Editar nome no ecrã', () => { if (!ui.sel) return UI().toast('Seleciona primeiro um personagem num slot.', 'warn'); ui.target = 'name'; IKE.Scene.renderAll(); render(); }, 'mini'));
-    name.appendChild(hint('O texto é fornecido pelo screenpack/Ikemen. Aqui ajustas a posição global do nome, não uma cópia por universo.'));
+    name.appendChild(hint('O texto é fornecido pelo screenpack/Ikemen. Podes mover e redimensionar a pré-visualização do nome no ecrã. A escala é guardada no projeto do editor; o select_layout.lua atual só exporta posição e offset, pelo que a escala ainda não é aplicada pelo motor.'));
     body.appendChild(name);
   }
 
