@@ -188,9 +188,7 @@ function parseLuaValue(ts,state){
 }
 function findLayoutTable(source){
  const marker=/\blocal\s+layout\s*=\s*\{/m.exec(source);if(!marker)throw Error('Não encontrei "local layout = {".');
- const start=source.indexOf('{',marker.index),ts=tokenizeLua(source.slice(start));let depth=0,endToken=-1;
- for(let i=0;i<ts.length;i++){if(ts[i].k==='{')depth++;if(ts[i].k==='}')depth--;if(depth===0){endToken=i;break;}}
- if(endToken<0)throw Error('A tabela layout não foi fechada.');
+ const start=source.indexOf('{',marker.index);
  // Recover the source end by scanning balanced braces while respecting Lua strings/comments.
  let i=start,d=0,q=null,lineComment=false,blockComment=false;
  for(;i<source.length;i++){const ch=source[i],next=source[i+1];if(lineComment){if(ch==='\n')lineComment=false;continue;}if(blockComment){if(ch===']'&&next===']'){blockComment=false;i++;}continue;}if(q){if(ch==='\\'){i++;continue;}if(ch===q)q=null;continue;}if(ch==='-'&&next==='-'){if(source.slice(i,i+4)==='--[['){blockComment=true;i+=3;}else{lineComment=true;i++;}continue;}if(ch==='"'||ch==="'"){q=ch;continue;}if(ch==='{')d++;if(ch==='}'){d--;if(d===0)return {start,end:i+1};}}
@@ -201,6 +199,7 @@ function setField(t,k,v){if(!(t instanceof LuaTable))throw Error('Estrutura Lua 
 function arr(t){return t instanceof LuaTable?t.array:[];}
 function ensureTable(parent,key){let v=getField(parent,key);if(!(v instanceof LuaTable)){v=new LuaTable();setField(parent,key,v);}return v;}
 function ensurePair(parent,key,defaults){let v=getField(parent,key);if(!(v instanceof LuaTable)){v=new LuaTable();v.array=defaults.slice();setField(parent,key,v);}return v;}
+function ensurePairPath(root,path,defaults){const bits=path.split('.');let node=root;for(let i=0;i<bits.length-1;i++)node=ensureTable(node,bits[i]);return ensurePair(node,bits[bits.length-1],defaults);}
 function deepClone(v){if(v instanceof LuaTable){const n=new LuaTable();n.array=v.array.map(deepClone);for(const k in v.fields)n.fields[k]=deepClone(v.fields[k]);return n;}return v;}
 function luaString(s){return '"'+String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,'\\n').replace(/\r/g,'\\r')+'"';}
 function serializeLua(v,level=0){
@@ -223,7 +222,9 @@ function normalizeConfig(){
   editor.fields.universes=universes;
  }
  for(let i=0;i<universes.array.length;i++){const u=universes.array[i];if(!(u instanceof LuaTable))continue;if(!(getField(u,'slots') instanceof LuaTable))u.fields.slots=new LuaTable();if(!getField(u,'name'))u.fields.name='Universo '+(i+1);if(!getField(u,'cols'))u.fields.cols=9;if(!getField(u,'rows'))u.fields.rows=5;if(getField(u,'gap')===undefined)u.fields.gap=Number(getField(grid,'groupGapY')||0);}
- ensurePair(layout,'slots',[20,50]);ensurePair(layout,'grid.gap',[3,3]);ensurePair(layout,'slotPortrait.positionOffset',[0,0]);ensurePair(layout,'slotPortrait.scale',[1,1]);ensurePair(layout,'characterImage.position',[50,50]);ensurePair(layout,'characterImage.scale',[1,1]);ensurePair(layout,'characterName.position',[50,80]);ensurePair(layout,'cursor.positionOffset',[0,0]);ensurePair(layout,'cursor.scale',[1,1]);
+ // Older layouts may keep character assignments only in layout.characters.
+ arr(getField(layout,'characters')).forEach(ch=>{if(!(ch instanceof LuaTable))return;const ui=Math.max(0,Number(getField(ch,'universe')||1)-1),si=Math.max(0,Number(getField(ch,'slot')||1)-1),u=universes.array[ui],slots=u&&getField(u,'slots'),s=slots&&slots.array[si];if(s instanceof LuaTable&&!getSlotPath(s)){s.fields.entry=getField(ch,'def')||'';s.fields.character=getField(ch,'name')||getField(ch,'def')||'';}});
+ ensurePair(layout,'slots',[20,50]);ensurePairPath(layout,'grid.gap',[3,3]);ensurePairPath(layout,'slotPortrait.positionOffset',[0,0]);ensurePairPath(layout,'slotPortrait.scale',[1,1]);ensurePairPath(layout,'characterImage.position',[50,50]);ensurePairPath(layout,'characterImage.scale',[1,1]);ensurePairPath(layout,'characterName.position',[50,80]);ensurePairPath(layout,'cursor.positionOffset',[0,0]);ensurePairPath(layout,'cursor.scale',[1,1]);
  ensureTable(layout,'panel');ensureTable(layout,'elements');
  for(const k of ['characterSprite','playerFace','randomSlot','slotIndicator','title','stagePortrait','timer','teamMenu']){const e=ensureTable(getField(layout,'elements') instanceof LuaTable?layout.fields.elements:ensureTable(layout,'elements'),k);if(!(getField(e,'scale') instanceof LuaTable))e.fields.scale=new LuaTable(),e.fields.scale.array=[1,1];}
  return universes;
@@ -270,7 +271,7 @@ function syncExport(){
  layout.fields.characters=characters;
 }
 function exportLua(){
- if(!layout||!tableRange)return;syncExport();const replacement='local layout = '+serializeLua(layout,0);const result=source.slice(0,tableRange.start)+replacement+source.slice(tableRange.end);const blob=new Blob([result],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='select_layout.lua';a.click();URL.revokeObjectURL(url);dirty=false;setStatus('Ficheiro exportado. Copia-o para external/script/select_layout.lua no Ikemen GO.');}
+ if(!layout||!tableRange)return;syncExport();const replacement=serializeLua(layout,0);const result=source.slice(0,tableRange.start)+replacement+source.slice(tableRange.end);const blob=new Blob([result],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='select_layout.lua';a.click();URL.revokeObjectURL(url);dirty=false;setStatus('Ficheiro exportado. Copia-o para external/script/select_layout.lua no Ikemen GO.');}
 function importSource(text,name){
  source=text;tableRange=findLayoutTable(source);const ts=tokenizeLua(source.slice(tableRange.start,tableRange.end));const state={i:0};layout=parseLuaValue(ts,state);normalizeConfig();universeIndex=0;slotIndex=-1;dirty=false;updateUniverseFields();$('status').textContent='Importado: '+name+'. Exporta para guardar as alterações.';setStatus('Importado: '+name+'.');}
 function renderPreview(){
@@ -282,7 +283,7 @@ function renderPreview(){
 }
 function positionPreview(id,path){const el=$(id),pos=getPath(layout,path+'.position');if(pos instanceof LuaTable){el.style.left=Number(pos.array[0]||50)+'%';el.style.top=Number(pos.array[1]||50)+'%';}}
 function enableDragging(){
- document.querySelectorAll('[data-drag]').forEach(el=>{let drag=null;el.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId);});el.addEventListener('pointermove',e=>{if(!drag)return;const rect=$('preview').getBoundingClientRect(),x=Math.max(0,Math.min(100,(e.clientX-rect.left)/rect.width*100)),y=Math.max(0,Math.min(100,(e.clientY-rect.top)/rect.height*100));const path=el.dataset.drag+'.position';setPath(layout,path,x);setPath(layout,path.replace('.position','.position')+'.2',y);const pair=getPath(layout,path);if(pair instanceof LuaTable){pair.array[0]=x;pair.array[1]=y;}el.style.left=x+'%';el.style.top=y+'%';setDirty();updateParamInputs();});el.addEventListener('pointerup',()=>drag=null);el.addEventListener('pointercancel',()=>drag=null);});
+ document.querySelectorAll('[data-drag]').forEach(el=>{let drag=null;el.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId);});el.addEventListener('pointermove',e=>{if(!drag)return;const rect=$('preview').getBoundingClientRect(),x=Math.max(0,Math.min(100,(e.clientX-rect.left)/rect.width*100)),y=Math.max(0,Math.min(100,(e.clientY-rect.top)/rect.height*100));const path=el.dataset.drag+'.position';setPath(layout,path+'.1',x);setPath(layout,path+'.2',y);el.style.left=x+'%';el.style.top=y+'%';setDirty();updateParamInputs();});el.addEventListener('pointerup',()=>drag=null);el.addEventListener('pointercancel',()=>drag=null);});
 }
 $('fileInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{importSource(await f.text(),f.name);}catch(err){setStatus('Erro ao importar: '+err.message);}});
 $('exportBtn').onclick=()=>{try{exportLua();}catch(err){setStatus('Erro ao exportar: '+err.message);}};
