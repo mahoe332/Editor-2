@@ -52,10 +52,10 @@ local layout = {
     scale = { 1, 1 },
   },
     -- flat = true remove inclinação/perspetiva no desenho do motor.
+  -- Imagem principal/retrato (normalmente rosto). Escala X/Y independente.
   characterImage = {
     position = { 39.0248, 30.3756 },
-    scale = { 1, 1 },
-    -- position = posição absoluta {X,Y}; scale = tamanho {largura,altura}.
+    scale = { 0.5, 0.5 },
     flat = true,
   },
     -- position = posição absoluta; offset = correção adicional {X,Y}.
@@ -72,6 +72,13 @@ local layout = {
     -- position=nil mantém a posição definida pelo screenpack.
   elements = {
     -- 7. ELEMENTOS ADICIONAIS DO ECRÃ.
+    -- Sprite secundário (normalmente corpo inteiro), com posição e escala próprias.
+    characterSprite = {
+      position = nil,
+      scale = { 1, 1 },
+      flat = true,
+    },
+    -- Alias de compatibilidade com screenpacks/configurações antigas.
     playerFace = {
       position = nil,
       scale = { 1, 1 },
@@ -644,12 +651,8 @@ function layout.apply(motif, totalCells)
     -- The editor's characterImage position is an absolute screen position,
     -- not an offset from every character cell. The selected face is positioned
     -- in start.lua through getPortraitPosition() below.
-   -- Escala independente do retrato principal.
--- Não depende das dimensões nem da escala dos slots.
-si.portrait.scale = {
-    si.portrait.scale[1] * layout.characterImage.scale[1],
-    si.portrait.scale[2] * layout.characterImage.scale[2],
-}
+    -- A escala do retrato é aplicada apenas à animação selecionada
+    -- em applyPortraitTransform(); não alterar si.portrait nem as imagens dos slots.
 
     local clip = {panelX, panelY, panelX + panelW, panelY + panelH}
     -- Character portraits may be positioned anywhere on the screen by the editor.
@@ -798,38 +801,58 @@ function layout.getPortraitPosition(layer, motif)
     if not layout.enabled or motif == nil or motif.info == nil then
         return nil
     end
-    local element = layout.characterImage
-    if layer == "playerFace" then
-        element = layout.elements and layout.elements.playerFace or nil
+
+    local element
+    if layer == "characterSprite" or layer == "playerFace" then
+        element = layout.elements and layout.elements.characterSprite
+        -- Compatibilidade com configurações antigas que só definem playerFace.
+        if element == nil or element.position == nil then
+            element = layout.elements and layout.elements.playerFace
+        end
+    else
+        element = layout.characterImage
     end
+
     local position = element and element.position
     if type(position) ~= "table" then
         return nil
     end
-    local screenW = motif.info.localcoord[1]
-    local screenH = motif.info.localcoord[2]
-    return positionToScreen(position, screenW, screenH)
+    return positionToScreen(position, motif.info.localcoord[1], motif.info.localcoord[2])
 end
 
--- Force portrait layers to render without 3D tilt or perspective.
--- The setting is enabled by default for the main image and secondary player face.
--- Aplica o modo plano (sem perspetiva/rotação) à imagem indicada.
+-- Escala e modo plano aplicados exclusivamente à animação do personagem selecionado.
+-- Não altera si.portrait, as células nem as imagens dos restantes slots.
 function layout.applyPortraitTransform(anim, layer)
     if not layout.enabled or anim == nil then
         return false
     end
-    local element = layout.characterImage
-    if layer == "playerFace" then
-        element = layout.elements and layout.elements.playerFace or nil
+
+    local element
+    if layer == "characterSprite" or layer == "playerFace" then
+        element = layout.elements and layout.elements.characterSprite
+        if element == nil then
+            element = layout.elements and layout.elements.playerFace
+        end
+    else
+        element = layout.characterImage
     end
-    if element == nil or element.flat == false then
+    if element == nil then
         return false
     end
-    animSetXShear(anim, 0)
-    animSetAngle(anim, 0)
-    animSetXAngle(anim, 0)
-    animSetYAngle(anim, 0)
-    animSetProjection(anim, "orthographic")
+
+    local scale = element.scale or {1, 1}
+    if type(scale) == "table" and type(scale[1]) == "number"
+        and type(scale[2]) == "number" then
+        animSetScale(anim, scale[1], scale[2])
+    end
+
+    if element.flat ~= false then
+        animSetXShear(anim, 0)
+        animSetAngle(anim, 0)
+        animSetXAngle(anim, 0)
+        animSetYAngle(anim, 0)
+        animSetProjection(anim, "orthographic")
+    end
     return true
 end
 
