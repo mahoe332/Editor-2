@@ -1485,9 +1485,9 @@ input[type=file]{padding:3px}
     // Reinsert the original explanatory comments at the start of the table.
     // This keeps documentation through import -> edit -> export and JSON save/load.
     const comments = typeof raw.tableComments === 'string' && raw.tableComments.trim()
-      ? '\\n' + raw.tableComments + '\\n'
+      ? '\n' + raw.tableComments + '\n'
       : '';
-    const documentedTable = tableText.replace(/^\\{/, '{' + comments);
+    const documentedTable = tableText.replace(/^\{/, '{' + comments);
     const text = raw.source.slice(0, raw.tableStart) + documentedTable + raw.source.slice(raw.tableEnd);
     return { text, assetNames: {} };
   }
@@ -1594,9 +1594,9 @@ input[type=file]{padding:3px}
     // Keep documentation comments from inside the config table. The Lua AST parser
     // intentionally ignores comments, so retain them separately in the project state.
     const tableComments = source.slice(tableStart, tableEnd)
-      .split(/\\r?\\n/)
-      .filter((line) => /^[ \\t]*--/.test(line))
-      .join('\\n');
+      .split(/\r?\n/)
+      .filter((line) => /^[ \t]*--/.test(line))
+      .join('\n');
     P.raw.layoutLua = { source, tableStart, tableEnd, header, tree: luaClone(root), extra, tableComments };
     return { universes: units.length, slots: units.reduce((n, u) => n + u.rows.reduce((m, r) => m + r.slots.length, 0), 0), characters, extras: extra.length };
   }
