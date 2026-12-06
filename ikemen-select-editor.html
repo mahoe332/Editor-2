@@ -2064,18 +2064,16 @@ input[type=file]{padding:3px}
       return;
     }
     const files = Array.from(dt.files || []);
-    if (files.length && (slot || presentation)) {
-      const f = slot ? Q.findSlot(slot.dataset.uid, slot.dataset.sid) : activePreviewSlot();
+    if (files.length && presentation) {
+      const f = activePreviewSlot();
       if (!f || f.slot.kind !== 'char') return IKE.UI.toast('Seleciona primeiro um personagem para associar a imagem.', 'warn');
       try {
         const a = await IKE.Mugen.fileToAsset(files[0]);
         const id = IKE.addAsset(a);
-        if (presentation) {
-          const ch = Q.char(f.slot.charId);
-          if (presentation.dataset.target === 'portrait') ch.assets.big = id; else ch.assets.stand = id;
-        } else f.slot.image.src = { type: 'asset', assetId: id };
+        const ch = Q.char(f.slot.charId);
+        if (presentation.dataset.target === 'portrait') ch.assets.big = id; else ch.assets.stand = id;
         select(f.u.id, f.slot.id, true);
-        IKE.commit(presentation ? (presentation.dataset.target === 'portrait' ? 'Substituir retrato global' : 'Substituir sprite global') : 'Substituir imagem do slot');
+        IKE.commit(presentation.dataset.target === 'portrait' ? 'Substituir retrato global' : 'Substituir sprite global');
       } catch (err) { IKE.UI.toast(err.message, 'err'); }
     }
   }
