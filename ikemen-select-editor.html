@@ -1410,7 +1410,7 @@ input[type=file]{padding:3px}
     luaSet(image, 'scale', luaPair(luaNumber(ci.scaleX, 1), luaNumber(ci.scaleY, 1)));
     const elements = tableField(root, 'elements');
     const playerFace = tableField(elements, 'playerFace');
-    luaSet(playerFace, 'position', ps.x == null || ps.y == null ? null : luaPair(ps.x, ps.y));
+    luaSet(playerFace, 'position', ps.x == null && ps.y == null ? null : luaPair(ps.x == null ? 70 : ps.x, ps.y == null ? 2 : ps.y));
     luaSet(playerFace, 'scale', luaPair(luaNumber(ps.scaleX, 1), luaNumber(ps.scaleY, 1)));
     const name = tableField(root, 'characterName');
     luaSet(name, 'position', nm.x == null || nm.y == null ? null : luaPair(nm.x, nm.y));
@@ -1706,7 +1706,6 @@ input[type=file]{padding:3px}
     const s = f.slot, ch = Q.char(s.charId);
     if (!ch) return null;
     if (target === 'portrait') return Q.asset(ch.assets.big) || Q.asset(ch.assets.small);
-    if (s.sprite.src && s.sprite.src.type === 'asset') return Q.asset(s.sprite.src.assetId);
     return Q.asset(ch.assets.stand) || Q.asset(ch.assets.big);
   }
   function presentationRect(target, f) {
@@ -2811,6 +2810,7 @@ input[type=file]{padding:3px}
   /* ---------- integração (honestidade sobre o que funciona onde) ---------- */
   const ROWS = [
     ['Personagens por universo e posição do slot', 'sim', 'select_layout.lua', 'layout.characters é carregado por layout.loadCharacters(); os caminhos .def são relativos a chars/.'],
+    ['Slots Random', 'pré-visualização', 'JSON do projeto', 'A API atual cria dummyslot para posições sem personagem; não exporta Random como seleção aleatória.'],
     ['Scroll vertical entre universos/grupos', 'sim', 'select_layout.lua', 'As funções originais de scroll são mantidas quando a tabela é exportada.'],
     ['Universos, colunas, linhas e espaçamento entre grupos', 'sim', 'select_layout.lua', 'Configurados por grid.groupColumns, groupRows, groupCount e groupGapY. O motor usa uma grelha uniforme.'],
     ['Posição/tamanho individual de cada célula', 'pré-visualização', 'JSON do projeto', 'O motor aplica tamanho e espaçamento globais; os ajustes individuais do editor não são consumidos pelo Lua atual.'],
@@ -2829,7 +2829,7 @@ input[type=file]{padding:3px}
     const tb = h('tbody');
     ROWS.forEach((r) => {
       const tr = h('tr');
-      tr.appendChild(h('td', '', r[0])); tr.appendChild(h('td', 'ok', '✔ funciona'));
+      tr.appendChild(h('td', '', r[0])); tr.appendChild(h('td', r[1] === 'sim' ? 'ok' : 'warn', r[1] === 'sim' ? '✔ funciona' : 'pré-visualização'));
       tr.appendChild(h('td', r[2] === 'select.def' ? 'ok' : 'warn', r[2]));
       const n = h('td', r[2] === 'select.def' ? 'ok' : 'bad', (r[2] === 'select.def' ? '✔ ' : r[2] === '—' ? '' : '✘ ') + r[3]); tr.appendChild(n);
       tb.appendChild(tr);
