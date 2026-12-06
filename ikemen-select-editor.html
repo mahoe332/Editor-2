@@ -2368,12 +2368,13 @@ input[type=file]{padding:3px}
   };
   A.exportSelectDef = () => { IKE.download('select.def', IKE.Export.selectDef(), 'text/plain;charset=utf-8'); UI.toast('select.def exportado. ' + (IKE.project.raw.selectDef ? 'Linhas fora das entradas preservadas do original.' : 'Sem original importado: foi gerado um ficheiro mínimo.'), 'ok'); };
   A.exportLayoutLua = () => {
-    const r = IKE.Export.layoutLua();
-    IKE.download('select_layout.lua', r.text, 'text/plain;charset=utf-8');
-    const n = Object.keys(r.assetNames).length;
-    UI.toast('select_layout.lua exportado.' + (n ? ' Usa imagens personalizadas: exporta o pacote ZIP para levar as ' + n + ' imagem(ns) em select_assets/.' : ''), 'ok');
+    try {
+      const r = IKE.Export.layoutLua();
+      IKE.download('select_layout.lua', r.text, 'text/plain;charset=utf-8');
+      UI.toast('select_layout.lua exportado. O código original do motor foi preservado; foram atualizadas a grelha, os personagens e a apresentação global.', 'ok');
+    } catch (e) { UI.toast(e.message, 'warn'); }
   };
-  A.exportPackage = () => { IKE.download('ikemen-select-' + stamp() + '.zip', IKE.Export.buildPackage(), 'application/zip'); UI.toast('Pacote ZIP exportado (select.def, select_layout.lua, projeto JSON e select_assets/).', 'ok'); };
+  A.exportPackage = () => { try { IKE.download('ikemen-select-' + stamp() + '.zip', IKE.Export.buildPackage(), 'application/zip'); UI.toast('Pacote ZIP exportado (select.def, select_layout.lua original preservado e projeto JSON).', 'ok'); } catch (e) { UI.toast(e.message, 'warn'); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2567,7 +2568,7 @@ input[type=file]{padding:3px}
     ib.appendChild(row2(field('X (desloc.)', num(() => s.image.dx, (v) => { s.image.dx = v; }, { live, label: 'Imagem X' })), field('Y (desloc.)', num(() => s.image.dy, (v) => { s.image.dy = v; }, { live, label: 'Imagem Y' }))));
     ib.appendChild(row2(field('Largura', num(() => s.image.w, (v) => { s.image.w = v; }, { live, nullable: true, min: 1, ph: ir.w / (s.image.scale / 100), label: 'Imagem largura' })), field('Altura', num(() => s.image.h, (v) => { s.image.h = v; }, { live, nullable: true, min: 1, ph: ir.h / (s.image.scale / 100), label: 'Imagem altura' }))));
     ib.appendChild(row2(field('Tamanho %', num(() => s.image.scale, (v) => { s.image.scale = v; }, { live, min: 1, label: 'Imagem tamanho' })), field('Ajuste', sel([['contain', 'Conter'], ['cover', 'Cobrir'], ['stretch', 'Esticar'], ['none', 'Tamanho natural']], s.image.fit, (v) => { s.image.fit = v; live(); IKE.commitQuiet('Ajuste da imagem'); }))));
-    ib.appendChild(hint(asI ? 'Imagem original: ' + asI.w + '×' + asI.h + ' px.' : 'Sem imagem para este personagem.'));
+    ib.appendChild(hint((asI ? 'Imagem original: ' + asI.w + '×' + asI.h + ' px. ' : 'Sem imagem para este personagem. ') + 'Esta edição da miniatura é uma pré-visualização do editor; o motor usa o retrato pequeno do personagem carregado no SFF.'));
     body.appendChild(section('Imagem do slot', 'image', ib, () => { s.image = IKE.defaults.image(); IKE.commit('Repor imagem'); }));
 
     /* --- nome --- */
@@ -2584,17 +2585,7 @@ input[type=file]{padding:3px}
     body.appendChild(section('Nome', 'name', nb, () => { s.name = IKE.defaults.name(); IKE.commit('Repor nome'); }));
 
     /* --- sprite de apresentação --- */
-    const asS = Q.spriteAsset(s);
-    const sb = h('div');
-    if (!u.face.show) sb.appendChild(hint('A janela de apresentação deste universo está escondida (separador Universo).'));
-    const fr = G.faceRect(u), sr = G.spriteRect(fr, s, asS);
-    sb.appendChild(field('Visível', chk(() => s.sprite.visible, (v) => { s.sprite.visible = v; }, live, 'Sprite visível'), 'inline'));
-    sb.appendChild(srcControls(f, 'sprite'));
-    sb.appendChild(row2(field('X', num(() => s.sprite.x, (v) => { s.sprite.x = v; }, { live, nullable: true, ph: sr.x, label: 'Sprite X' })), field('Y', num(() => s.sprite.y, (v) => { s.sprite.y = v; }, { live, nullable: true, ph: sr.y, label: 'Sprite Y' }))));
-    sb.appendChild(row2(field('Largura', num(() => s.sprite.w, (v) => { s.sprite.w = v; }, { live, nullable: true, min: 1, ph: sr.w / (s.sprite.scale / 100), label: 'Sprite largura' })), field('Altura', num(() => s.sprite.h, (v) => { s.sprite.h = v; }, { live, nullable: true, min: 1, ph: sr.h / (s.sprite.scale / 100), label: 'Sprite altura' }))));
-    sb.appendChild(row2(field('Tamanho %', num(() => s.sprite.scale, (v) => { s.sprite.scale = v; }, { live, min: 1, label: 'Sprite tamanho' })), field('Espelhar', chk(() => s.sprite.flip, (v) => { s.sprite.flip = v; }, live, 'Espelhar sprite'), 'inline')));
-    sb.appendChild(hint(asS ? 'Imagem original: ' + asS.w + '×' + asS.h + ' px. Posição relativa à janela de apresentação.' : 'Sem imagem para o sprite.'));
-    body.appendChild(section('Sprite de apresentação', 'sprite', sb, () => { s.sprite = IKE.defaults.sprite(); IKE.commit('Repor sprite'); }));
+    body.appendChild(hint('O sprite de apresentação não é configurado por universo nem por slot. Seleciona o separador Apresentação para posicionar e redimensionar o único sprite global; a imagem usada vem do personagem selecionado (Action 0 / SFF).'));
   }
 
   /* ================= separador UNIVERSO ================= */
@@ -2628,14 +2619,7 @@ input[type=file]{padding:3px}
     g2.appendChild(hint('Slots com tamanho/posição próprios (separador Slot) não são afetados por estes valores.'));
     body.appendChild(g2);
 
-    const fr = G.faceRect(u);
-    const g3 = h('div', 'sect'); g3.appendChild(h('div', 'sect-h', 'Janela de apresentação (face)'));
-    g3.appendChild(field('Mostrar', chk(() => u.face.show, (v) => { u.face.show = v; }, live, 'Mostrar face'), 'inline'));
-    g3.appendChild(row2(field('X', num(() => u.face.x, (v) => { u.face.x = v; }, { live, nullable: true, ph: fr.x, label: 'Face X' })), field('Y', num(() => u.face.y, (v) => { u.face.y = v; }, { live, nullable: true, ph: fr.y, label: 'Face Y' }))));
-    g3.appendChild(row2(field('Largura', num(() => u.face.w, (v) => { u.face.w = v; }, { live, nullable: true, min: 20, ph: fr.w, label: 'Face largura' })), field('Altura', num(() => u.face.h, (v) => { u.face.h = v; }, { live, nullable: true, min: 20, ph: fr.h, label: 'Face altura' }))));
-    g3.appendChild(field('Cortar o que sai da janela', chk(() => u.face.clip, (v) => { u.face.clip = v; }, live, 'Cortar face'), 'inline'));
-    g3.appendChild(hint('Mostra o sprite e o nome do slot selecionado deste universo.'));
-    body.appendChild(g3);
+    body.appendChild(hint('Os universos contêm apenas a grelha de seleção. O retrato grande, o nome e o sprite são elementos globais únicos, iguais aos do jogo; ajusta-os no separador Apresentação.'));
 
     const ac = h('div', 'btnrow');
     ac.append(btn('↑ Subir', () => A().moveUniverse(u.id, -1)), btn('↓ Descer', () => A().moveUniverse(u.id, 1)), btn('Duplicar', () => A().duplicateUniverse(u.id)), btn('Apagar universo', () => A().deleteUniverse(u.id), 'danger'));
@@ -2668,12 +2652,37 @@ input[type=file]{padding:3px}
       if (a) bb.appendChild(btn('Limpar', () => { c.assets[k] = null; IKE.commit('Limpar imagem do personagem'); }, 'mini'));
       r.appendChild(bb); sec.appendChild(r);
     });
-    sec.appendChild(hint('Estas são as imagens "automáticas" usadas por todos os slots com este personagem (a menos que o slot defina as suas próprias).'));
+    sec.appendChild(hint('O retrato pequeno (9000,0) é a miniatura dos slots. O retrato grande (9000,1) e o sprite de pé (Action 0) alimentam a única apresentação global, visível uma vez no ecrã e partilhada por todos os universos.'));
     body.appendChild(sec);
     const ac = h('div', 'btnrow');
     const f = Q.selected();
     ac.append(btn('Colocar no slot selecionado', () => { if (!f) return UI().toast('Seleciona primeiro um slot.', 'warn'); IKE.ops.assignChar(f.slot, c.id); IKE.commit('Atribuir personagem'); }, 'primary'), btn('Remover da biblioteca', () => A().removeChar(c.id), 'danger'));
     body.appendChild(ac);
+  }
+
+  /* ================= apresentação global ================= */
+  function presentationTab(body) {
+    const P = IKE.project, p = P.presentation, live = () => IKE.Scene.renderAll();
+    body.appendChild(h('div', 'crumb', 'Apresentação global · partilhada por todos os universos'));
+    body.appendChild(hint('A imagem 10.png corresponde a esta estrutura: um único retrato grande e um único sprite do personagem selecionado. As posições são percentagens do localcoord; escala 1 = tamanho original definido pelo screenpack.'));
+    const portrait = h('div', 'sect'); portrait.appendChild(h('div', 'sect-h', 'Retrato grande do personagem'));
+    portrait.appendChild(row2(field('X (%)', num(() => p.characterImage.x, (v) => { p.characterImage.x = v; }, { live, label: 'Retrato X' })), field('Y (%)', num(() => p.characterImage.y, (v) => { p.characterImage.y = v; }, { live, label: 'Retrato Y' }))));
+    portrait.appendChild(row2(field('Escala X', num(() => p.characterImage.scaleX, (v) => { p.characterImage.scaleX = v; }, { live, min: 0.01, step: 0.05, label: 'Escala X do retrato' })), field('Escala Y', num(() => p.characterImage.scaleY, (v) => { p.characterImage.scaleY = v; }, { live, min: 0.01, step: 0.05, label: 'Escala Y do retrato' }))));
+    portrait.appendChild(btn('Editar retrato no ecrã', () => { if (!ui.sel) return UI().toast('Seleciona primeiro um personagem num slot.', 'warn'); ui.target = 'portrait'; IKE.Scene.renderAll(); render(); }, 'mini'));
+    portrait.appendChild(hint('Fonte: retrato grande do personagem (normalmente sprite 9000,1). O editor apresenta apenas uma imagem, não uma janela por universo.'));
+    body.appendChild(portrait);
+    const sprite = h('div', 'sect'); sprite.appendChild(h('div', 'sect-h', 'Sprite de pé do personagem'));
+    sprite.appendChild(row2(field('X (%)', num(() => p.playerFace.x, (v) => { p.playerFace.x = v; }, { live, nullable: true, ph: 70, label: 'Sprite X' })), field('Y (%)', num(() => p.playerFace.y, (v) => { p.playerFace.y = v; }, { live, nullable: true, ph: 2, label: 'Sprite Y' }))));
+    sprite.appendChild(row2(field('Escala X', num(() => p.playerFace.scaleX, (v) => { p.playerFace.scaleX = v; }, { live, min: 0.01, step: 0.05, label: 'Escala X do sprite' })), field('Escala Y', num(() => p.playerFace.scaleY, (v) => { p.playerFace.scaleY = v; }, { live, min: 0.01, step: 0.05, label: 'Escala Y do sprite' }))));
+    sprite.appendChild(btn('Editar sprite no ecrã', () => { if (!ui.sel) return UI().toast('Seleciona primeiro um personagem num slot.', 'warn'); ui.target = 'sprite'; IKE.Scene.renderAll(); render(); }, 'mini'));
+    sprite.appendChild(hint('Fonte: sprite de pé do personagem (Action 0 / SFF). X/Y vazios mantêm a posição automática do screenpack até serem editados.'));
+    body.appendChild(sprite);
+    const name = h('div', 'sect'); name.appendChild(h('div', 'sect-h', 'Nome do personagem'));
+    name.appendChild(row2(field('X (%)', num(() => p.characterName.x, (v) => { p.characterName.x = v; }, { live, label: 'Nome X' })), field('Y (%)', num(() => p.characterName.y, (v) => { p.characterName.y = v; }, { live, label: 'Nome Y' }))));
+    name.appendChild(row2(field('Offset X', num(() => p.characterName.offsetX, (v) => { p.characterName.offsetX = v; }, { live, label: 'Offset X do nome' })), field('Offset Y', num(() => p.characterName.offsetY, (v) => { p.characterName.offsetY = v; }, { live, label: 'Offset Y do nome' }))));
+    name.appendChild(btn('Editar nome no ecrã', () => { if (!ui.sel) return UI().toast('Seleciona primeiro um personagem num slot.', 'warn'); ui.target = 'name'; IKE.Scene.renderAll(); render(); }, 'mini'));
+    name.appendChild(hint('O texto é fornecido pelo screenpack/Ikemen. Aqui ajustas a posição global do nome, não uma cópia por universo.'));
+    body.appendChild(name);
   }
 
   /* ================= separador PROJETO ================= */
@@ -2697,7 +2706,7 @@ input[type=file]{padding:3px}
     const pr = h('div', 'sect'); pr.appendChild(h('div', 'sect-h', 'Dados importados (preservados)'));
     const sd = P.raw.selectDef, lu = P.raw.layoutLua, sy = P.raw.systemDef;
     pr.appendChild(h('p', 'muted', 'select.def original: ' + (sd ? sd.text.split(/\r?\n/).length + ' linhas guardadas — só as entradas de [Characters] são reescritas.' : 'nenhum (será gerado um ficheiro mínimo).')));
-    pr.appendChild(h('p', 'muted', 'select_layout.lua: ' + (lu ? (lu.extra ? lu.extra.length : 0) + ' chave(s) desconhecida(s) preservada(s).' : 'nenhum importado.')));
+    pr.appendChild(h('p', 'muted', 'select_layout.lua: ' + (lu ? 'script original carregado; funções preservadas e tabela de configuração editável.' : 'nenhum importado. Importa o ficheiro completo do motor antes de exportar.')));
     pr.appendChild(h('p', 'muted', 'system.def: ' + (sy ? 'lido (' + [sy.columns && sy.columns + '×' + sy.rows, sy.cellSize && 'cell ' + sy.cellSize.join('×')].filter(Boolean).join(', ') + ').' : 'não importado.')));
     const bb = h('div', 'btnrow');
     if (sd) bb.appendChild(btn('Esquecer select.def original', () => { P.raw.selectDef = null; IKE.commit('Esquecer select.def'); }, 'mini'));
@@ -2707,14 +2716,14 @@ input[type=file]{padding:3px}
   }
 
   /* ================= render do painel ================= */
-  const TABS = [['slot', 'Slot'], ['universe', 'Universo'], ['char', 'Personagem'], ['project', 'Projeto']];
+  const TABS = [['slot', 'Slot'], ['universe', 'Universo'], ['presentation', 'Apresentação'], ['char', 'Personagem'], ['project', 'Projeto']];
   function render() {
     const tabs = document.getElementById('tabs'), body = document.getElementById('props-body');
     const scroll = body.scrollTop;
     tabs.textContent = '';
     TABS.forEach(([k, l]) => { const b = h('button', 'tab' + (ui.tab === k ? ' on' : ''), l); b.onclick = () => { ui.tab = k; render(); }; tabs.appendChild(b); });
     body.textContent = '';
-    ({ slot: slotTab, universe: universeTab, char: charTab, project: projectTab })[ui.tab](body);
+    ({ slot: slotTab, universe: universeTab, presentation: presentationTab, char: charTab, project: projectTab })[ui.tab](body);
     body.scrollTop = scroll;
   }
 
