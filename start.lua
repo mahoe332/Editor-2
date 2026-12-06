@@ -735,6 +735,15 @@ function start.f_resetTempData(t, subname)
 	end
 end
 
+-- Escala original (base) aplicada por f_animGet a cada animação de retrato.
+-- Chave fraca: a entrada desaparece com a animação. O motor não tem animGetScale,
+-- por isso a escala original é registada aqui, e o editor multiplica-a por eixo.
+start.t_animBaseScale = setmetatable({}, {__mode = 'k'})
+
+function start.f_getAnimBaseScale(a)
+	return a ~= nil and start.t_animBaseScale[a] or nil
+end
+
 function start.f_animGet(ref, side, member, params, velParams, loop, srcAnim)
 	if not ref then return nil end
 	local velParams = velParams or params
@@ -763,6 +772,7 @@ function start.f_animGet(ref, side, member, params, velParams, loop, srcAnim)
 				animSetFriction(a, velParams.friction[1], velParams.friction[2])
 				animSetPos(a, 0, 0)
 				animSetScale(a, params.scale[1] * xscale, params.scale[2] * yscale)
+				start.t_animBaseScale[a] = {params.scale[1] * xscale, params.scale[2] * yscale}
 				animSetTrans(a, params.trans, params.alpha[1], params.alpha[2])
 				animSetFacing(a, params.facing)
 				animSetXShear(a, params.xshear)
@@ -890,7 +900,7 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 			local editorPosition = nil
 			if t == motif.select_info and side == 1 and idx == 1 then
 				editorPosition = selectLayout.getPortraitPosition(portraitLayer, motif)
-				selectLayout.applyPortraitTransform(data, portraitLayer)
+				selectLayout.applyPortraitTransform(data, portraitLayer, start.f_getAnimBaseScale(data))
 			end
 			main.f_animPosDraw(
 				data,
@@ -925,7 +935,7 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 			local editorPosition = nil
 			if t == motif.select_info and side == 1 and member == 1 then
 				editorPosition = selectLayout.getPortraitPosition(portraitLayer, motif)
-				selectLayout.applyPortraitTransform(data, portraitLayer)
+				selectLayout.applyPortraitTransform(data, portraitLayer, start.f_getAnimBaseScale(data))
 			end
 			main.f_animPosDraw(
 				data,
@@ -3771,6 +3781,10 @@ function start.f_loadPalettes(a, ref, pal)
 	a = animPrepare(a)
 	animApplyVel(a, srcAnim)
 	a = animSetColorPalette(a, pal)
+	-- animPrepare pode devolver uma cópia: mantém a escala original registada
+	if start.t_animBaseScale[srcAnim] ~= nil and start.t_animBaseScale[a] == nil then
+		start.t_animBaseScale[a] = start.t_animBaseScale[srcAnim]
+	end
 	return a
 end
 
