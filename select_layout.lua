@@ -54,14 +54,16 @@ local layout = {
     -- flat = true remove inclinação/perspetiva no desenho do motor.
   -- Imagem principal/retrato (normalmente rosto). Escala X/Y independente.
   characterImage = {
-    position = { 39.0248, 30.3756 },
-    scale = { 0.5, 0.5 },
+    -- Retrato principal numa área retangular próxima do centro do ecrã.
+    -- A posição é o centro da área; escala independente da grelha.
+    position = { 58, 24 },
+    scale = { 0.65, 0.65 },
     flat = true,
   },
     -- position = posição absoluta; offset = correção adicional {X,Y}.
   characterName = {
-    -- 4. IMAGEM PRINCIPAL: retrato grande do personagem selecionado.
-    position = { 38.5289, 15.4754 },
+    -- Nome apresentado abaixo do sprite do personagem.
+    position = { 58, 90 },
     offset = { 0, 0 },
   },
     -- 6. CURSOR: deslocamento e tamanho do cursor de seleção.
@@ -74,8 +76,9 @@ local layout = {
     -- 7. ELEMENTOS ADICIONAIS DO ECRÃ.
     -- Sprite secundário (normalmente corpo inteiro), com posição e escala próprias.
     characterSprite = {
-      position = nil,
-      scale = { 1, 1 },
+      -- Sprite/corpo do personagem imediatamente abaixo do retrato principal.
+      position = { 58, 62 },
+      scale = { 0.6, 0.6 },
       flat = true,
     },
     -- Alias de compatibilidade com screenpacks/configurações antigas.
@@ -822,7 +825,7 @@ end
 
 -- Escala e modo plano aplicados exclusivamente à animação do personagem selecionado.
 -- Não altera si.portrait, as células nem as imagens dos restantes slots.
-function layout.applyPortraitTransform(anim, layer)
+function layout.applyPortraitTransform(anim, layer, baseScale)
     if not layout.enabled or anim == nil then
         return false
     end
@@ -843,7 +846,11 @@ function layout.applyPortraitTransform(anim, layer)
     local scale = element.scale or {1, 1}
     if type(scale) == "table" and type(scale[1]) == "number"
         and type(scale[2]) == "number" then
-        animSetScale(anim, scale[1], scale[2])
+        -- animSetScale substitui a escala atual: multiplicar pela escala
+        -- original do screenpack evita deformar ou redimensionar em excesso.
+        local originalX = type(baseScale) == "table" and tonumber(baseScale[1]) or 1
+        local originalY = type(baseScale) == "table" and tonumber(baseScale[2]) or 1
+        animSetScale(anim, originalX * scale[1], originalY * scale[2])
     end
 
     if element.flat ~= false then
